@@ -76,10 +76,8 @@ fun AccountProfileSelector(
 ) {
     var managing by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value || AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
-    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
-    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
     val motionLevel by AppMotion.level.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val enterScale = remember { Animatable(0.88f) }
@@ -153,14 +151,6 @@ fun AccountProfileSelector(
                     opacity = menuOpacity,
                     hazeState = hazeState,
                     fallbackColor = if (dark) Color(0xFF1C1C1E) else Color.White,
-                )
-                .border(
-                    0.6.dp,
-                    rimColorSetting.resolve(
-                        isLight = !dark,
-                        alpha = (if (dark) 0.42f else 0.50f) * rimBrightness.coerceAtLeast(0.18f),
-                    ),
-                    shape,
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },

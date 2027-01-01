@@ -8,6 +8,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -30,6 +35,133 @@ private val LightAccent = Color(0xFF0075E8)
 private val DarkAccent = Color(0xFF2997FF)
 val LocalAccentColor = androidx.compose.runtime.compositionLocalOf { LightAccent }
 internal val LocalArtworkAccent = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
+internal val LocalAdaptiveGlass = androidx.compose.runtime.compositionLocalOf { false }
+
+private data class GlassTarget(
+    val scheme: androidx.compose.material3.ColorScheme,
+    val accent: Color,
+    val adaptive: Boolean,
+)
+
+// All channels use the same frame clock. An interrupted transition starts
+// from the exact last published frame, including the in-flight accent.
+private fun GlassTarget.blendTo(end: GlassTarget, fraction: Float): GlassTarget {
+    if (fraction <= 0f) return this
+    if (fraction >= 1f) return end
+    val b = end.scheme
+    fun mix(from: Color, to: Color) = if (from == to) from else lerp(from, to, fraction)
+    val colors = scheme.copy(
+        surface = mix(scheme.surface, b.surface),
+        background = mix(scheme.background, b.background),
+        surfaceVariant = mix(scheme.surfaceVariant, b.surfaceVariant),
+        surfaceContainer = mix(scheme.surfaceContainer, b.surfaceContainer),
+        surfaceContainerHigh = mix(scheme.surfaceContainerHigh, b.surfaceContainerHigh),
+        surfaceContainerHighest = mix(scheme.surfaceContainerHighest, b.surfaceContainerHighest),
+        onSurface = mix(scheme.onSurface, b.onSurface),
+        onBackground = mix(scheme.onBackground, b.onBackground),
+        onSurfaceVariant = mix(scheme.onSurfaceVariant, b.onSurfaceVariant),
+        primary = mix(scheme.primary, b.primary),
+        primaryContainer = mix(scheme.primaryContainer, b.primaryContainer),
+        onPrimaryContainer = mix(scheme.onPrimaryContainer, b.onPrimaryContainer),
+        onPrimary = mix(scheme.onPrimary, b.onPrimary),
+        secondary = mix(scheme.secondary, b.secondary),
+        outline = mix(scheme.outline, b.outline),
+    )
+    return GlassTarget(colors, mix(accent, end.accent), adaptive || end.adaptive)
+}
+
+private val LocalGlassFrame = androidx.compose.runtime.compositionLocalOf<androidx.compose.runtime.State<GlassTarget>?> { null }
+
+@Composable
+internal fun animatedMenuScheme() = LocalGlassFrame.current?.value?.takeIf { it.adaptive }?.scheme
+
+// Keep the clock above the player so dismissing it reveals the album's last
+// frame. Only the persistent bars subscribe to frame-by-frame changes.
+@Composable
+internal fun AnimatedGlassBars(content: @Composable () -> Unit) {
+    val frame = LocalGlassFrame.current?.value
+    if (frame == null) {
+        content()
+        return
+    }
+    CompositionLocalProvider(
+        LocalAdaptiveGlass provides frame.adaptive,
+        LocalAccentColor provides frame.accent,
+        androidx.compose.material3.LocalContentColor provides frame.scheme.onSurface,
+    ) {
+        MaterialTheme(colorScheme = frame.scheme, content = content)
+    }
+}
+
+@Composable
+internal fun PageGlass(palette: ArtworkPalette?, content: @Composable () -> Unit) {
+    val original = MaterialTheme.colorScheme
+    val accent = LocalAccentColor.current
+    // Resolve contrast at the destination only. Interpolate the complete
+    // surface and foreground pair, never a thresholded intermediate tint.
+    val target = remember(palette?.background, original, accent) {
+        if (palette == null) original else {
+            val tintColor = palette.background
+            val light = tintColor.luminance() > .179f
+            val base = if (light) LightColors else DarkColors
+            fun tint(color: Color) = androidx.compose.ui.graphics.lerp(color, tintColor, .22f)
+            val face = tint(base.surface)
+            fun contrast(color: Color): Float {
+                val a = face.luminance() + .05f
+                val b = color.luminance() + .05f
+                return maxOf(a, b) / minOf(a, b)
+            }
+            val active = (0..10).map {
+                androidx.compose.ui.graphics.lerp(accent, base.onSurface, it / 10f)
+            }.firstOrNull { contrast(it) >= 4.5f } ?: base.onSurface
+            base.copy(
+                background = tint(base.background), surface = face,
+                surfaceVariant = tint(base.surfaceVariant),
+                surfaceContainer = face, surfaceContainerHigh = tint(base.surfaceContainerHigh),
+                surfaceContainerHighest = tint(base.surfaceContainerHighest),
+                primary = active, secondary = active,
+                onPrimary = if (active.luminance() > .179f) Color.Black else Color.White,
+                primaryContainer = active.copy(alpha = if (light) .16f else .24f),
+                onPrimaryContainer = active, surfaceTint = Color.Transparent,
+            )
+        }
+    }
+    val destination = remember(target, accent, palette == null) {
+        GlassTarget(target, if (palette == null) accent else target.primary, palette != null)
+    }
+    val frame = remember { mutableStateOf(destination) }
+    LaunchedEffect(destination) {
+        val start = frame.value
+        if (start == destination) return@LaunchedEffect
+        if (start.adaptive || destination.adaptive) {
+            animate(0f, 1f, animationSpec = tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { fraction, _ ->
+                frame.value = start.blendTo(destination, fraction)
+            }
+        }
+        frame.value = destination
+    }
+    val current = destination
+    val adaptive = current.adaptive
+    val colors = if (adaptive) current.scheme else original
+    val active = current.accent
+    val ink = colors.onSurface
+    CompositionLocalProvider(
+        LocalGlassFrame provides frame,
+        LocalAdaptiveGlass provides adaptive,
+        LocalAccentColor provides if (adaptive) active else accent,
+        androidx.compose.material3.LocalContentColor provides if (adaptive) ink else
+            androidx.compose.material3.LocalContentColor.current,
+    ) {
+        MaterialTheme(colorScheme = colors) {
+            CompositionLocalProvider(
+                com.music.ochord.ui.components.LocalControlGlass provides
+                    com.music.ochord.ui.components.rememberControlFinish(),
+                content = content,
+            )
+        }
+    }
+}
 
 private val DarkColors = darkColorScheme(
     primary = Color.White,
@@ -58,11 +190,11 @@ private val AmoledColors = darkColorScheme(
 private val LightColors = lightColorScheme(
     primary = Color.Black,
     onPrimary = Color.White,
-    background = Color(0xFFF7FAFF),
+    background = Color(0xFFFFFFFF),
     onBackground = Color.Black,
-    surface = Color(0xFFE9EDF4),
+    surface = Color(0xFFF9F9FB),
     onSurface = Color.Black,
-    surfaceVariant = Color(0xFFE7E9EF),
+    surfaceVariant = Color(0xFFF2F2F7),
     onSurfaceVariant = Color(0xFF6E6E73),
     outline = Color(0xFFE5E5EA),
 )
@@ -203,20 +335,20 @@ fun OchordTheme(
     accentColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
+    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    LaunchedEffect(appContext) { TitleStudio.load(appContext) }
+    val studio = TitleStudio.state
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
     val baseScheme = when {
         darkTheme && amoled -> AmoledColors
         darkTheme -> DarkColors
         else -> LightColors
     }
-    val resolvedAccent = if (accentColor != null) {
-        if (darkTheme) {
-            if (accentColor.luminance() < 0.30f) lerp(accentColor, Color.White, 0.42f) else accentColor
-        } else {
-            if (accentColor.luminance() > 0.45f) lerp(accentColor, Color.Black, 0.34f) else accentColor
-        }
-    } else {
-        if (darkTheme) DarkAccent else LightAccent
+    val resolvedAccent = when {
+        accentColor == null -> if (darkTheme) DarkAccent else LightAccent
+        darkTheme && accentColor.luminance() < .30f -> androidx.compose.ui.graphics.lerp(accentColor, Color.White, .42f)
+        !darkTheme && accentColor.luminance() > .45f -> androidx.compose.ui.graphics.lerp(accentColor, Color.Black, .34f)
+        else -> accentColor
     }
     val colorScheme = androidx.compose.runtime.remember(baseScheme, resolvedAccent, darkTheme) {
         val onAccent = if (resolvedAccent.luminance() > 0.50f) Color.Black else Color.White
@@ -226,16 +358,21 @@ fun OchordTheme(
             primaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.24f else 0.16f),
             onPrimaryContainer = resolvedAccent,
             secondary = resolvedAccent,
-            surfaceTint = resolvedAccent,
+            surfaceTint = Color.Transparent,
         )
     }
     CompositionLocalProvider(
+        com.music.ochord.ui.player.LocalPlayerTitleFont provides studio.family(Area.PLAYER),
+        com.music.ochord.ui.player.LocalLyricFont provides studio.family(Area.LYRICS),
         LocalAccentColor provides resolvedAccent,
         LocalArtworkAccent provides accentColor,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = font.typography(isPersian),
+            typography = remember(font,isPersian,studio.family(Area.UI)) {
+                val base = font.typography(isPersian)
+                studio.family(Area.UI)?.let { base.withFamily(it) } ?: base
+            },
             content = content,
         )
     }

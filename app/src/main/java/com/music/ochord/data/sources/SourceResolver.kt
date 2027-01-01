@@ -42,9 +42,6 @@ import kotlinx.coroutines.withTimeoutOrNull
  * terms, whichever of them a track was queued from.
  */
 object SourceResolver {
-    internal fun instantBudget(providers: List<String>): Long =
-        ((providers.mapNotNull { latency[it] }.minOrNull() ?: 900L) + 450L).coerceIn(850L,2100L)
-
     private val latency = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     private const val TAG = "OCHORD"
@@ -484,7 +481,7 @@ object SourceResolver {
                 lengthLater = length?.let { pending -> { pending.await() } },
                 checkFileLength = true,
                 videoId = videoId,
-                higherRankGraceMs = if (AppSettings.preferInstant.value) 85L else DIRECT_HIGHER_RANK_GRACE_MS,
+                higherRankGraceMs = DIRECT_HIGHER_RANK_GRACE_MS,
                 firstVerifiedLossless = true,
             )
         } finally {

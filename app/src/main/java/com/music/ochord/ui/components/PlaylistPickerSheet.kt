@@ -1,5 +1,7 @@
 package com.music.ochord.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -473,7 +475,7 @@ fun AppleCreatePlaylistModal(
         }
     }
 
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
 
     val appleBlue = com.music.ochord.ui.theme.LocalAccentColor.current
 
@@ -481,15 +483,14 @@ fun AppleCreatePlaylistModal(
         onDismissRequest = { closeAfter {} },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        modifier = com.music.ochord.ui.components.modalGlass(true), containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = true),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .imePadding()
+
                 .padding(bottom = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -527,86 +528,86 @@ fun AppleCreatePlaylistModal(
                 }
             }
 
-            Spacer(Modifier.height(14.dp))
-
-            // Centered square cover picker card matching Apple Music reference.
-            Box(
-                modifier = Modifier
-                    .size(196.dp)
-                    .shadow(12.dp, RoundedCornerShape(14.dp), clip = false)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-                    .clickable {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (coverUri != null) {
-                    AsyncImage(
-                        model = coverUri,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                }
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = if (coverUri != null) 0.55f else 1f)),
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoCamera,
-                        contentDescription = "Choose cover photo",
-                        tint = Color.White,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(34.dp))
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (name.isEmpty()) {
-                    Text(
-                        text = "Playlist Title",
-                        style = MaterialTheme.typography.headlineSmall.copy(
+                    if (name.isEmpty()) {
+                        Text(
+                            text = "Playlist Title",
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            ),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    BasicTextField(
+                        value = name,
+                        onValueChange = { name = it },
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            textAlign = TextAlign.Center,
                         ),
-                        textAlign = TextAlign.Center,
+                        cursorBrush = SolidColor(appleBlue),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester),
                     )
                 }
-                BasicTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    textStyle = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        textAlign = TextAlign.Center,
-                    ),
-                    cursorBrush = SolidColor(appleBlue),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                HorizontalDivider(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .focusRequester(focusRequester),
+                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
                 )
-            }
-            HorizontalDivider(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 10.dp),
-                thickness = 0.8.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-            )
+                Spacer(Modifier.height(14.dp))
+    
+                // Centered square cover picker card matching Apple Music reference.
+                Box(
+                    modifier = Modifier
+                        .size(144.dp)
+                        .shadow(12.dp, RoundedCornerShape(14.dp), clip = false)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        .clickable {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (coverUri != null) {
+                        AsyncImage(
+                            model = coverUri,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = if (coverUri != null) 0.55f else 1f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PhotoCamera,
+                            contentDescription = "Choose cover photo",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+    
+                Spacer(Modifier.height(12.dp))
 
             if (!offline) {
                 Row(
@@ -630,6 +631,7 @@ fun AppleCreatePlaylistModal(
                         ),
                     )
                 }
+            }
             }
         }
     }

@@ -90,7 +90,7 @@ fun ImportPlaylistAlert(
         }
     }
 
-    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
+    AlertScaffold(playlist = true, hazeState = hazeState, onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -344,7 +344,7 @@ fun ImportPlaylistAlert(
                     PillTextField(
                         value = customName,
                         onValueChange = { customName = it },
-                        placeholder = "Custom playlist name (optional)",
+                        placeholder = "Playlist name (optional)",
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     )
                     Spacer(Modifier.height(10.dp))

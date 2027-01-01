@@ -1091,8 +1091,6 @@ class PlaybackService : MediaLibraryService() {
     private var autoplayLoadJob: Job? = null
     /** Rate limit for listener-requested retries; automatic upgrades do not touch it. */
     private val manualUpgradeThrottle = ManualUpgradeThrottle(MANUAL_UPGRADE_COOLDOWN_MS)
-    /** The upcoming ids read-ahead was last asked to warm, so an unchanged queue isn't asked again. */
-    private var preferredPrefetchRequest: List<String>? = null
     private var autoplaySeed: String? = null
 
     /** Index in the live queue represented by entry zero of the persisted window. */
@@ -1192,7 +1190,7 @@ class PlaybackService : MediaLibraryService() {
             if (isPlaying) registerCurrentPlay()
             // Nothing to read ahead for while paused, and a pause is often
             // the last thing that happens before the process goes idle.
-            if (isPlaying) prefetchAround(exoPlayer) else cancelPrefetch()
+            if (isPlaying && DirectSourceGate.isActive()) driveDirectWindow()
             if (isPlaying) lookForBetterCopy(exoPlayer)
             savePlaybackState(exoPlayer)
             // Not strictly needed for the glyph — onPlayWhenReadyChanged has
@@ -1283,7 +1281,6 @@ class PlaybackService : MediaLibraryService() {
             val exoPlayer = player ?: return
             if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                 invalidateQueueUndo()
-                lastSeekAt = SystemClock.elapsedRealtime()
                 if (exoPlayer.isPlaying) pushDiscordPresence(exoPlayer)
                 updateLyricSubtitle()
             }
@@ -1467,7 +1464,7 @@ class PlaybackService : MediaLibraryService() {
             checkQueueUndoValidity()
             // Whether or not it is playing: a held video buffers until this answers.
             convertVideosAround(exoPlayer)
-            if (exoPlayer.isPlaying) prefetchAround(exoPlayer)
+            if (exoPlayer.isPlaying && DirectSourceGate.isActive()) driveDirectWindow()
             // A queue edit can change what follows gaplessly, and the loudness
             // stage switches to that track on its own at the boundary.
             activeLoudness().nextMediaId = nextMediaIdOf(exoPlayer)
@@ -2064,10 +2061,6 @@ class PlaybackService : MediaLibraryService() {
                         throw ManifestSourceRequired()
                     }
                 }
-                // The same seam tells the cache whose file it is writing, which
-                // decides whether the entry outlives the track — see
-                // [AudioCache.Origin].
-                AudioCache.recordServed(dataSpec, resolvedUrl)
             }
         }
         // Read-ahead resolves streams through the same chain the player does.
@@ -2597,7 +2590,7 @@ class PlaybackService : MediaLibraryService() {
         // the standby player away from a transition already using it. The
         // reverse — Automix arming while a version swap is running — is
         // guarded symmetrically in [createCrossfadeController].
-        if (crossfade?.isTransitioning() == true) {
+        if (crossfade?.isTransitioning() == true || upgradePreparingOnSpare) {
             TrackLog.d("OCHORD", "version swap deferred: Automix is mid-transition", about = currentItem.mediaId)
             return
         }
@@ -2615,9 +2608,12 @@ class PlaybackService : MediaLibraryService() {
         // thing on the bar would be the fade, too short to read as a switch.
         val holdsSwitchBar = measureAlignment || officialMap != null
 
-        versionSwapJob?.cancel()
+        val precedingSwap = versionSwapJob
+        precedingSwap?.cancel()
         val generation = ++versionSwapGeneration
         versionSwapJob = scope.launch(Dispatchers.Main) {
+            precedingSwap?.join()
+            if (player !== activePlayer || activePlayer.currentMediaItem != currentItem) return@launch
             val mediaId = targetMediaItem.mediaId
             swappingMediaId = mediaId
             if (holdsSwitchBar) {
@@ -2686,146 +2682,157 @@ class PlaybackService : MediaLibraryService() {
                 val wasPlaying = activePlayer.playWhenReady
                 val alignedStartPos = alignedPosition(activePlayer.currentPosition)
 
-            // Reset and configure standby player
-            standbyPlayer.stop()
-            standbyPlayer.clearMediaItems()
-            standbyPlayer.repeatMode = activePlayer.repeatMode
-            standbyPlayer.shuffleModeEnabled = false
-            standbyPlayer.setPlaybackSpeed(AppSettings.playbackSpeed.value)
-            standbyPlayer.volume = 0f
-            standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
-            spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
-            standbyPlayer.playWhenReady = false
-            standbyPlayer.prepare()
-
-            // Wait for standby to buffer and reach STATE_READY in the background
-            val timeoutAt = SystemClock.elapsedRealtime() + 7_000L
-            var isReady = false
-            while (isActive && SystemClock.elapsedRealtime() < timeoutAt) {
-                if (player !== activePlayer ||
-                    activePlayer.currentMediaItemIndex != currentIndex
-                ) {
-                    // Active player moved to another track or was changed
-                    standbyPlayer.stop()
-                    standbyPlayer.clearMediaItems()
-                    standbyPlayer.volume = 1f
-                    swappingMediaId = null
-                    return@launch
-                }
-
-                if (standbyPlayer.playbackState == Player.STATE_READY) {
-                    isReady = true
-                    break
-                }
-                if (standbyPlayer.playbackState == Player.STATE_IDLE && standbyPlayer.playerError != null) {
-                    break
-                }
-                delay(20)
-            }
-
-            if (!isReady) {
-                TrackLog.w("OCHORD", "version swap standby player failed to prepare, applying directly", about = mediaId)
+            try {
+                // Reset and configure standby player
                 standbyPlayer.stop()
                 standbyPlayer.clearMediaItems()
-                standbyPlayer.volume = 1f
-                swappingMediaId = null
-                val pos = alignedPosition(activePlayer.currentPosition)
-                activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
-                activePlayer.seekTo(currentIndex, pos)
-                if (wasPlaying) activePlayer.play()
-                onSwapCommitted?.invoke()
-                onTrackBecameCurrent(
-                    targetMediaItem,
-                    previousEnded = false,
-                    reason = Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
-                    alreadyAudible = true,
-                )
-                refreshCustomLayouts()
-                return@launch
-            }
+                standbyPlayer.repeatMode = activePlayer.repeatMode
+                standbyPlayer.shuffleModeEnabled = false
+                standbyPlayer.setPlaybackSpeed(AppSettings.playbackSpeed.value)
+                standbyPlayer.volume = 0f
+                standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
+                spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
+                standbyPlayer.playWhenReady = false
+                standbyPlayer.prepare()
 
-            // Sync playback position with exact live position right before starting playback on standby
-            standbyPlayer.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
-
-            val willPlay = wasPlaying && activePlayer.playWhenReady
-            if (willPlay) {
-                // Start it right away rather than waiting the seek out first:
-                // the outgoing player keeps running through every one of these
-                // steps, so each moment the incoming one spends frozen before
-                // its audio actually starts is a moment it enters the fade
-                // behind — a few hundred reads as a doubled word rather than
-                // as an alignment.
-                standbyPlayer.play()
-                val runningTimeout = SystemClock.elapsedRealtime() + 600L
-                while (isActive && !standbyPlayer.isPlaying && SystemClock.elapsedRealtime() < runningTimeout) {
-                    delay(10)
-                }
-                if (standbyPlayer.isPlaying) {
-                    // Now that it is producing audio — still at zero volume —
-                    // put it exactly where the outgoing player is *now*. The
-                    // near-seek lands inside the buffer it already holds, so
-                    // the drift accumulated above collapses to this seek's own
-                    // resume time, which is the one part that cannot go.
-                    standbyPlayer.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
-                    val resyncTimeout = SystemClock.elapsedRealtime() + 300L
-                    while (isActive && standbyPlayer.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < resyncTimeout) {
-                        delay(10)
-                    }
-                }
-            } else {
-                // Paused swap: nothing is running on either side, so the first
-                // seek is already exact — it only has to finish before the
-                // fade adopts the player.
-                val seekTimeout = SystemClock.elapsedRealtime() + 400L
-                while (isActive && standbyPlayer.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < seekTimeout) {
-                    delay(10)
-                }
-            }
-
-            // Smooth equal-power crossfade transition (~550ms audio morph)
-            val swapCrossfadeMs = 550L
-            val fadeStart = SystemClock.elapsedRealtime()
-
-            try {
-                while (isActive) {
-                    val elapsed = SystemClock.elapsedRealtime() - fadeStart
-                    val progress = (elapsed.toFloat() / swapCrossfadeMs).coerceIn(0f, 1f)
-
-                    if (player !== activePlayer || activePlayer.currentMediaItemIndex != currentIndex) {
+                // Wait for standby to buffer and reach STATE_READY in the background
+                val timeoutAt = SystemClock.elapsedRealtime() + 7_000L
+                var isReady = false
+                while (isActive && SystemClock.elapsedRealtime() < timeoutAt) {
+                    if (player !== activePlayer ||
+                        activePlayer.currentMediaItemIndex != currentIndex
+                    ) {
+                        // Active player moved to another track or was changed
                         standbyPlayer.stop()
                         standbyPlayer.clearMediaItems()
                         standbyPlayer.volume = 1f
-                        activePlayer.volume = 1f
                         swappingMediaId = null
                         return@launch
                     }
 
-                    if (standbyPlayer.playWhenReady != activePlayer.playWhenReady) {
-                        standbyPlayer.playWhenReady = activePlayer.playWhenReady
+                    if (standbyPlayer.playbackState == Player.STATE_READY) {
+                        isReady = true
+                        break
                     }
-
-                    val inGain = sin(progress * (PI / 2.0)).toFloat()
-                    val outGain = cos(progress * (PI / 2.0)).toFloat()
-                    standbyPlayer.volume = inGain
-                    activePlayer.volume = outGain
-                    // The same headroom a crossfade takes, and for the same
-                    // reason — see [LoudnessProcessor]. More so here: two
-                    // versions of one song line up peak for peak.
-                    val swapTrim = 1f / sqrt((inGain + outGain).coerceAtLeast(1f))
-                    loudnessA.setBlendTrim(swapTrim)
-                    loudnessB.setBlendTrim(swapTrim)
-
-                    if (progress >= 1f) break
-                    delay(16)
+                    if (standbyPlayer.playbackState == Player.STATE_IDLE && standbyPlayer.playerError != null) {
+                        break
+                    }
+                    delay(20)
                 }
 
-                // Adopt incoming player cleanly
-                adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standbyPlayer)
-                onSwapCommitted?.invoke()
-            } finally {
-                loudnessA.setBlendTrim(1f)
-                loudnessB.setBlendTrim(1f)
-            }
+                if (!isReady) {
+                    TrackLog.w("OCHORD", "version swap standby player failed to prepare, applying directly", about = mediaId)
+                    standbyPlayer.stop()
+                    standbyPlayer.clearMediaItems()
+                    standbyPlayer.volume = 1f
+                    swappingMediaId = null
+                    val pos = alignedPosition(activePlayer.currentPosition)
+                    activePlayer.replaceMediaItem(currentIndex, targetMediaItem)
+                    activePlayer.seekTo(currentIndex, pos)
+                    if (wasPlaying) activePlayer.play()
+                    onSwapCommitted?.invoke()
+                    onTrackBecameCurrent(
+                        targetMediaItem,
+                        previousEnded = false,
+                        reason = Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED,
+                        alreadyAudible = true,
+                    )
+                    refreshCustomLayouts()
+                    return@launch
+                }
+
+                // Sync playback position with exact live position right before starting playback on standby
+                standbyPlayer.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
+
+                val willPlay = wasPlaying && activePlayer.playWhenReady
+                if (willPlay) {
+                    // Start it right away rather than waiting the seek out first:
+                    // the outgoing player keeps running through every one of these
+                    // steps, so each moment the incoming one spends frozen before
+                    // its audio actually starts is a moment it enters the fade
+                    // behind — a few hundred reads as a doubled word rather than
+                    // as an alignment.
+                    standbyPlayer.play()
+                    val runningTimeout = SystemClock.elapsedRealtime() + 600L
+                    while (isActive && !standbyPlayer.isPlaying && SystemClock.elapsedRealtime() < runningTimeout) {
+                        delay(10)
+                    }
+                    if (standbyPlayer.isPlaying) {
+                        // Now that it is producing audio — still at zero volume —
+                        // put it exactly where the outgoing player is *now*. The
+                        // near-seek lands inside the buffer it already holds, so
+                        // the drift accumulated above collapses to this seek's own
+                        // resume time, which is the one part that cannot go.
+                        standbyPlayer.seekTo(currentIndex, alignedPosition(activePlayer.currentPosition))
+                        val resyncTimeout = SystemClock.elapsedRealtime() + 300L
+                        while (isActive && standbyPlayer.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < resyncTimeout) {
+                            delay(10)
+                        }
+                    }
+                } else {
+                    // Paused swap: nothing is running on either side, so the first
+                    // seek is already exact — it only has to finish before the
+                    // fade adopts the player.
+                    val seekTimeout = SystemClock.elapsedRealtime() + 400L
+                    while (isActive && standbyPlayer.playbackState != Player.STATE_READY && SystemClock.elapsedRealtime() < seekTimeout) {
+                        delay(10)
+                    }
+                }
+
+                // Smooth equal-power crossfade transition (~550ms audio morph)
+                val swapCrossfadeMs = 550L
+                val fadeStart = SystemClock.elapsedRealtime()
+
+                try {
+                    while (isActive) {
+                        val elapsed = SystemClock.elapsedRealtime() - fadeStart
+                        val progress = (elapsed.toFloat() / swapCrossfadeMs).coerceIn(0f, 1f)
+
+                        if (player !== activePlayer || activePlayer.currentMediaItemIndex != currentIndex) {
+                            standbyPlayer.stop()
+                            standbyPlayer.clearMediaItems()
+                            standbyPlayer.volume = 1f
+                            activePlayer.volume = 1f
+                            swappingMediaId = null
+                            return@launch
+                        }
+
+                        if (standbyPlayer.playWhenReady != activePlayer.playWhenReady) {
+                            standbyPlayer.playWhenReady = activePlayer.playWhenReady
+                        }
+
+                        val inGain = sin(progress * (PI / 2.0)).toFloat()
+                        val outGain = cos(progress * (PI / 2.0)).toFloat()
+                        standbyPlayer.volume = inGain
+                        activePlayer.volume = outGain
+                        // The same headroom a crossfade takes, and for the same
+                        // reason — see [LoudnessProcessor]. More so here: two
+                        // versions of one song line up peak for peak.
+                        val swapTrim = 1f / sqrt((inGain + outGain).coerceAtLeast(1f))
+                        loudnessA.setBlendTrim(swapTrim)
+                        loudnessB.setBlendTrim(swapTrim)
+
+                        if (progress >= 1f) break
+                        delay(16)
+                    }
+
+                    // Adopt incoming player cleanly
+                    adoptPlayerForVersionSwap(outgoing = activePlayer, incoming = standbyPlayer)
+                    onSwapCommitted?.invoke()
+                } finally {
+                    loudnessA.setBlendTrim(1f)
+                    loudnessB.setBlendTrim(1f)
+                }
+                } finally {
+                    if (spare === standbyPlayer && player === activePlayer) {
+                        standbyPlayer.playWhenReady = false
+                        standbyPlayer.stop()
+                        standbyPlayer.clearMediaItems()
+                        standbyPlayer.volume = 1f
+                        activePlayer.volume = 1f
+                        com.music.ochord.data.DebugLog.d("Playback", "Cancelled version handoff, standby stopped")
+                    }
+                }
             } finally {
                 if (generation == versionSwapGeneration) {
                     AppSettings.versionAlignmentInProgress.value = false
@@ -4362,7 +4369,10 @@ class PlaybackService : MediaLibraryService() {
      * *before* the incoming one asks for it, so the app never holds two focus
      * requests at once and never briefly holds none.
      */
-    private fun adoptPlayer(outgoing: ExoPlayer, incoming: ExoPlayer) {
+    private fun adoptPlayer(handoff: DeckHandoff) {
+        val outgoing = handoff.outgoing
+        val incoming = handoff.incoming
+        com.music.ochord.data.DebugLog.d("Playback", "Crossfade handoff, incoming index=" + incoming.currentMediaItemIndex)
         setSessionOwner(outgoing, owns = false)
         setSessionOwner(incoming, owns = true)
 
@@ -4702,7 +4712,7 @@ class PlaybackService : MediaLibraryService() {
         if (exoPlayer.isPlaying) registerCurrentPlay()
         savePlaybackState(exoPlayer)
         convertVideosAround(exoPlayer)
-        prefetchAround(exoPlayer)
+        if (DirectSourceGate.isActive()) driveDirectWindow()
         // The second look belongs to the track it was started for; the
         // queue moving on ends it — unless it is already proving what it
         // found, see [cancelStaleUpgradeJob] — and starts the new
@@ -7596,61 +7606,13 @@ class PlaybackService : MediaLibraryService() {
         )
         val permitted = { stream: SourceStream -> SourceRegistry.permitsForPlayback(stream.sourceConfigId) }
         cancelStaleUpgradeJob()
-        cancelPrefetch()
         StreamChoice.forgetWhere(keep) { !permitted(it) }
         QualityUpgrade.onCeilingLowered(keep, permitted)
         AudioCache.dropForeignEntries(keep, keepAnalysis = true)
-        prefetchAround(exoPlayer)
+        if (DirectSourceGate.isActive()) driveDirectWindow()
         lookForBetterCopy(exoPlayer)
     }
 
-    /**
-     * Hands the cache the queue ahead of the one playing: [AudioCache.QUEUE_DEPTH]
-     * tracks is more than it does anything with, but it decides that, not this.
-     */
-    private fun prefetchAround(player: ExoPlayer) {
-        // Direct Source Stream reads ahead from its own window instead — see
-        // [driveDirectWindow]. Anything the ordinary read-ahead had running
-        // for the old queue is dropped with it.
-        if (DirectSourceGate.isActive()) {
-            driveDirectWindow()
-            if (preferredPrefetchRequest != null) cancelPrefetch()
-            return
-        }
-        val nextIndex = player.nextMediaItemIndex
-        val upcomingSongs = if (nextIndex != C.INDEX_UNSET) {
-            val end = (nextIndex + AudioCache.QUEUE_DEPTH - 1).coerceAtMost(player.mediaItemCount - 1)
-            // A video about to be converted plays under another id, so every
-            // byte warmed for it now would be wasted.
-            (nextIndex..end).map(player::getMediaItemAt)
-                .filterNot(MusicOnlyPlayback::wants)
-                .map { it.toSong() }
-        } else {
-            emptyList()
-        }
-        // So whatever read-ahead writes for these can be named in the Cached
-        // songs folder; its own requests carry nothing but an id.
-        AudioCache.noteSongs(upcomingSongs)
-        val request = upcomingSongs.map { it.videoId }
-        if (request == preferredPrefetchRequest) return
-        preferredPrefetchRequest = request
-
-        fun warm(songs: List<Song>) {
-            AudioCache.prefetchQueue(
-                songs.map { song ->
-                    // The title, artist and runtime the item was built with —
-                    // see [Song.toMediaItem]. Read from the queued item because
-                    // read-ahead has no other way to reach this metadata.
-                    AudioCache.Upcoming(
-                        mediaId = song.videoId,
-                        target = TrackMatcher.targetOf(song),
-                    )
-                },
-            )
-        }
-
-        warm(upcomingSongs)
-    }
 
     /** Audio-version lookups running for "Replace music videos with tracks", by video id. */
     private val musicOnlyLookups = HashMap<String, Job>()
@@ -7706,7 +7668,7 @@ class PlaybackService : MediaLibraryService() {
             }
             val live = player ?: return@launch
             convertVideosAround(live)
-            if (live.isPlaying) prefetchAround(live)
+            if (live.isPlaying && DirectSourceGate.isActive()) driveDirectWindow()
         }
     }
 
@@ -7876,8 +7838,6 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** When the listener last seeked, so [driveDirectWindow] can tell a scrub from playback. */
-    private var lastSeekAt = 0L
 
     /** Ticks [driveDirectWindow] for as long as the service runs. */
     private fun watchDirectWindow() {
@@ -7889,19 +7849,6 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    /**
-     * Direct Source Stream's read-ahead, and the only one it has.
-     *
-     * Tells [DirectSourceGate] what is audible, then opens the next track once
-     * the playing one is within [DirectSourceGate.WINDOW_MS] of its transition.
-     * That is the crossfade or Automix start when one is planned, otherwise the
-     * end of the file. Opening it releases ExoPlayer's own preparation of the
-     * next item and starts [AudioCache.prefetchDirect].
-     *
-     * Only while playing, and only once the playhead has run on its own for
-     * [SEEK_SETTLE_MS] since the last seek, so scrubbing toward the end of a
-     * track or skipping through a queue never fetches anything ahead.
-     */
     private fun driveDirectWindow() {
         val exoPlayer = player ?: return
         checkSubstituteLength(exoPlayer)
@@ -7909,36 +7856,9 @@ class PlaybackService : MediaLibraryService() {
             exoPlayer.currentMediaItem?.mediaId?.let(::add)
             if (crossfade?.isTransitioning() == true) spare?.currentMediaItem?.mediaId?.let(::add)
         }
-        if (DirectSourceGate.onPlaying(audible)) AudioCache.cancelDirect()
-        if (!DirectSourceGate.isActive() || !exoPlayer.isPlaying) return
-        if (SystemClock.elapsedRealtime() - lastSeekAt < SEEK_SETTLE_MS) return
-        val current = exoPlayer.currentMediaItem ?: return
-        val nextIndex = exoPlayer.nextMediaItemIndex
-        if (nextIndex == C.INDEX_UNSET) return
-        val next = exoPlayer.getMediaItemAt(nextIndex)
-        if (MusicOnlyPlayback.wants(next)) return
-        val duration = exoPlayer.duration
-        if (duration == C.TIME_UNSET || duration <= 0L) return
-        val boundary = crossfade?.plannedTransitionFor(current.mediaId) ?: duration
-        val speed = exoPlayer.playbackParameters.speed.coerceAtLeast(MIN_WINDOW_SPEED)
-        val remaining = ((boundary - exoPlayer.currentPosition) / speed).toLong()
-        if (remaining > DirectSourceGate.WINDOW_MS) return
-        if (!DirectSourceGate.openNext(next.mediaId)) return
-        TrackLog.d(
-            "OCHORD",
-            "direct window open: ${next.mediaId} with ${remaining}ms to the transition",
-            about = next.mediaId,
-        )
-        val song = next.toSong()
-        AudioCache.noteSongs(listOf(song))
-        AudioCache.prefetchDirect(AudioCache.Upcoming(song.videoId, TrackMatcher.targetOf(song)))
+        DirectSourceGate.onPlaying(audible)
     }
 
-    /** Stops both rendition selection and byte read-ahead, and makes resume retry. */
-    private fun cancelPrefetch() {
-        preferredPrefetchRequest = null
-        AudioCache.cancel()
-    }
 
     /**
      * Feeds played-seconds to [PlaybackTracker]. The tracker can't read the
@@ -8593,10 +8513,9 @@ class PlaybackService : MediaLibraryService() {
             // next track, and read-ahead may have been warming a video.
             AppSettings.preferMusicOnly.drop(1).collect {
                 MusicOnlyPlayback.reset()
-                cancelPrefetch()
                 player?.let { live ->
                     convertVideosAround(live)
-                    if (live.isPlaying) prefetchAround(live)
+                    if (live.isPlaying && DirectSourceGate.isActive()) driveDirectWindow()
                 }
             }
         }
@@ -8948,7 +8867,7 @@ class PlaybackService : MediaLibraryService() {
     private fun observeDiscord() {
         scope.launch {
             combine(
-                AppSettings.discordToken,
+                com.music.ochord.data.discord.SocialSdk.connection,
                 AppSettings.discordRpcEnabled,
             ) { token, enabled -> token.takeIf { enabled && it.isNotBlank() } }
                 .distinctUntilChanged()
@@ -8982,7 +8901,7 @@ class PlaybackService : MediaLibraryService() {
                     discordRpc = null
 
                     if (token == null) return@collectLatest
-                    discordRpc = DiscordRPC(this@PlaybackService, token)
+                    discordRpc = DiscordRPC(this@PlaybackService)
                     // A presence that only appeared at the next track change
                     // would make turning the switch on look like it had done
                     // nothing for the length of a song.
@@ -9000,7 +8919,6 @@ class PlaybackService : MediaLibraryService() {
             // joined string so two different settings can't stringify alike.
             combine<Any, List<Any>>(
                 AppSettings.discordUseDetails,
-                AppSettings.discordStatus,
                 AppSettings.discordActivityType,
                 AppSettings.discordActivityName,
                 AppSettings.discordButton1Text,
@@ -9053,7 +8971,6 @@ class PlaybackService : MediaLibraryService() {
                 .collect { metered ->
                     if (metered == null) return@collect
                     val rpc = discordRpc ?: return@collect
-                    withContext(Dispatchers.IO) { runCatching { rpc.wakeUp() } }
                     // Re-pushed rather than left to the gateway's own replay,
                     // because a handover can strand the socket in a state where
                     // it believes it is still connected: the push is what makes
@@ -9075,7 +8992,11 @@ class PlaybackService : MediaLibraryService() {
     private fun pushDiscordPresence(exoPlayer: ExoPlayer) {
         if (com.music.ochord.data.stats.PrivateListening.active.value) return
         val rpc = discordRpc ?: return
-        val song = exoPlayer.currentMediaItem?.toSong() ?: return
+        val song = exoPlayer.currentMediaItem?.toSong()
+        if (song == null || !DiscordRPC.shareable(song.videoId)) {
+            clearDiscordPresence()
+            return
+        }
         // Read on the main thread, before the push is handed to IO: by the time
         // a coroutine gets to run, the queue may have moved on, and ExoPlayer's
         // state is only legal to read from the thread it was built on.
@@ -9105,7 +9026,6 @@ class PlaybackService : MediaLibraryService() {
                 durationMillis = durationMs,
                 playbackSpeed = speed,
                 useDetails = AppSettings.discordUseDetails.value,
-                status = AppSettings.discordStatus.value,
                 button1Text = AppSettings.discordButton1Text.value,
                 button1Visible = AppSettings.discordButton1Visible.value,
                 button2Text = AppSettings.discordButton2Text.value,
@@ -9329,7 +9249,6 @@ class PlaybackService : MediaLibraryService() {
         serviceLyricsJob?.cancel()
         serviceLyricsJob = null
         serviceLyrics = null
-        cancelPrefetch()
         loudnessRetryJob?.cancel()
         // The YouTube Music history entry for whatever was playing, closed out
         // on the same terms as the ListenBrainz submit below: a swipe-away never
@@ -11738,7 +11657,6 @@ class PlaybackService : MediaLibraryService() {
          * direct window may open. Long enough that a scrub, which is a burst
          * of seeks, never counts as having reached the end of a track.
          */
-        const val SEEK_SETTLE_MS = 2_000L
 
         /** Floor on the speed the window divides by, so a near-zero speed cannot stretch it to forever. */
         const val MIN_WINDOW_SPEED = 0.25f

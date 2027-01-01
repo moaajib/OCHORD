@@ -68,6 +68,7 @@ interface PlayerHost {
     @Composable
     fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit
 
+    fun openCastSettings() {}
     fun selectAudioOutput(id: Int?)
 
     /** The negotiated output format, as the pipeline row and the hi-res shine read it. */
@@ -121,6 +122,9 @@ object PlayerPlatform {
 }
 
 /** The settings the player reads, named and typed as the phone's AppSettings has them. */
+private val DefaultBottomActions = MutableStateFlow(listOf("Lyrics", "Queue"))
+private val NoCast = kotlinx.coroutines.flow.MutableStateFlow(false)
+
 interface PlayerSettingsSource {
     val animatedCanvas: StateFlow<Boolean>
     val audioQualityCellular: StateFlow<AudioQuality>
@@ -130,6 +134,8 @@ interface PlayerSettingsSource {
     /** Crops the full-bleed still cover to a 3:4 portrait, as a portrait animated cover is shown. */
     val portraitCoverArt: StateFlow<Boolean>
     val showTotalDuration: StateFlow<Boolean>
+    fun toggleDuration() {}
+    val bottomActions: StateFlow<List<String>> get() = DefaultBottomActions
     val hideSongStatus: StateFlow<Boolean>
     val showQueueHistory: StateFlow<Boolean>
     val sleeveMotion: StateFlow<Boolean>
@@ -160,7 +166,8 @@ interface PlayerSettingsSource {
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean>
     /** Whether the center audio output icon sits between lyrics and queue. */
-    val showAudioOutputButton: StateFlow<Boolean>
+    val showAudioOutputButton: StateFlow<Boolean> get() = NoCast
+
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val versionAlignmentInProgress: StateFlow<Boolean>

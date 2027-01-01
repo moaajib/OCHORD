@@ -103,8 +103,9 @@ fun rememberArtworkPalette(
     artPx: Int = CARD_ART_PX,
     keyColors: ArtworkKeyColors? = null,
     album: Boolean = false,
+    scheme: androidx.compose.material3.ColorScheme = MaterialTheme.colorScheme,
+    animate: Boolean = true,
 ): ArtworkPalette {
-    val scheme = MaterialTheme.colorScheme
     // Always asked, so the composable call is unconditional; handed nothing to
     // read when the colours are already in hand.
     val decoded = rememberArtworkSeed(if (keyColors == null) imageUrl else null, artPx)
@@ -127,11 +128,17 @@ fun rememberArtworkPalette(
         divider = scheme.outline,
     )
 
+    if (!animate) return target
     val spec: AnimationSpec<Color> = if (album || knownUpFront) {
         snap()
     } else {
         tween(TINT_FADE_MS)
     }
+    return animatedArtworkPalette(target, spec)
+}
+
+@Composable
+fun animatedArtworkPalette(target: ArtworkPalette, spec: AnimationSpec<Color> = tween(220)): ArtworkPalette {
     return ArtworkPalette(
         background = animateColorAsState(target.background, spec, label = "tintBackground").value,
         wash = animateColorAsState(target.wash, spec, label = "tintWash").value,
@@ -148,9 +155,8 @@ fun rememberArtworkPalette(
 /** The app theme needs a single stable accent per track. Animating the whole
  * palette here would invalidate every themed screen on every transition frame. */
 @Composable
-fun rememberTrackAccent(imageUrl: String?): Color? {
+fun rememberTrackAccent(imageUrl: String?, dark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f): Color? {
     if (imageUrl == null) return null
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val seed = rememberArtworkSeed(imageUrl, CARD_ART_PX)
     return remember(seed, dark) { seed?.toPalette(dark)?.accent }
 }

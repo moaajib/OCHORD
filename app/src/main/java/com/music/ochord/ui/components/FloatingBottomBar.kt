@@ -199,15 +199,9 @@ fun FloatingBottomBar(
 ) {
     val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
-    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value || AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
-    val rimColor = rimColorSetting.resolve(
-        isLight = isLight,
-        alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness,
-    )
     val tabletMode by AppSettings.tabletMode.collectAsStateWithLifecycle()
     val widthDp by AppSettings.navBarWidthDp.collectAsStateWithLifecycle()
     val heightDeltaDp by AppSettings.navBarHeightDp.collectAsStateWithLifecycle()
@@ -271,10 +265,11 @@ fun FloatingBottomBar(
                 )
                 .width(targetWidth)
                 .then(if (tabletMode) Modifier.height(tabletNavHeightDp.dp) else Modifier)
-                .clip(pillShape)
+                .then(if (useGlass && !reduceDynamicBlur) Modifier else Modifier.barFeedback(pillShape))
+            .clip(pillShape)
             .then(
                 if (reduceDynamicBlur) {
-                    Modifier.background(if (isLight) Color.White else container)
+                    Modifier.background(if (isLight && !com.music.ochord.ui.theme.LocalAdaptiveGlass.current) Color.White else container)
                 } else if (useGlass) {
                     Modifier.liquidGlass(shape = pillShape)
                 } else {
@@ -287,17 +282,11 @@ fun FloatingBottomBar(
                     )
                 },
             )
-            .then(
-                if (!useGlass && rimBrightness > 0.01f) {
-                    Modifier.border(0.75.dp, rimColor, pillShape)
-                } else {
-                    Modifier
-                },
-            )
+
             .padding(horizontal = PILL_INSET, vertical = verticalInset),
             contentAlignment = Alignment.Center,
     ) {
-        val unselectedColor = if (isLight) Color.Black else Color.White
+        val unselectedColor = if (com.music.ochord.ui.theme.LocalAdaptiveGlass.current) MaterialTheme.colorScheme.onSurface else if (isLight) Color.Black else Color.White
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -373,7 +362,7 @@ fun FloatingBottomBar(
             // using the current accent on selection, with no pill.
             val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
             val selectedColor = com.music.ochord.ui.theme.LocalAccentColor.current
-            val unselectedColor = if (isLight) Color.Black else Color.White
+            val unselectedColor = if (com.music.ochord.ui.theme.LocalAdaptiveGlass.current) MaterialTheme.colorScheme.onSurface else if (isLight) Color.Black else Color.White
             val hoverTint = Color.Transparent
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(

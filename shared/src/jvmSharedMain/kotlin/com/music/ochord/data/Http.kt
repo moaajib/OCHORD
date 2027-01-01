@@ -154,8 +154,7 @@ object Http {
      * Ktor's OkHttp engine, on [io.ktor.client.HttpClient.close], shuts down the
      * dispatcher executor of the client it built from `preconfigured`. That client
      * comes from `newBuilder()`, so it shares this app-wide dispatcher. Closing any
-     * one of those Ktor clients (Discord's, for one, on every RPC stop or account
-     * lookup) left every later async call in the app failing with "executor
+     * one of those Ktor clients left every later async call in the app failing with "executor
      * rejected" until the process died. Shutdown is a no-op here, so the pool lives
      * as long as the process does. Its threads still die after a minute idle.
      */

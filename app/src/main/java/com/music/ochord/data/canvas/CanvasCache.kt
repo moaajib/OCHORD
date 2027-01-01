@@ -5,7 +5,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.cache.CacheDataSource
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import java.io.File
 
@@ -38,15 +37,27 @@ object CanvasCache {
      * this only needs to outlive one player screen's worth of looping, not
      * a library. [SimpleCache]'s own evictor reclaims the rest.
      */
-    private const val CACHE_LIMIT_BYTES = 150L * 1024 * 1024
+    private val limiter = com.music.ochord.playback.DynamicLruCacheEvictor(8L * 1024 * 1024, headBudgetBytes = 0)
+    internal fun resize(bytes: Long) {
+        limiter.maxBytes = bytes
+        if (::cache.isInitialized) synchronized(cache) { limiter.applyNow(cache) }
+    }
+
+    internal fun clearDisk() {
+        if (::cache.isInitialized) cache.keys.toList().forEach { cache.removeResource(it) }
+    }
 
     private lateinit var cache: SimpleCache
 
     /** Opened once per process, alongside [com.music.ochord.playback.AudioCache.init]. */
     fun init(context: Context) {
+        // Apply the saved ceiling before SimpleCache indexes and evicts old spans.
+        val saved = context.getSharedPreferences("ochord_settings", Context.MODE_PRIVATE)
+            .getLong("audio_cache_limit_bytes", com.music.ochord.data.settings.AppSettings.DEFAULT_CACHE_LIMIT_BYTES)
+        limiter.maxBytes = com.music.ochord.CacheStorage.canvasBudget(saved)
         cache = SimpleCache(
             File(context.cacheDir, "canvas"),
-            LeastRecentlyUsedCacheEvictor(CACHE_LIMIT_BYTES),
+            limiter,
             StandaloneDatabaseProvider(context),
         )
     }
@@ -59,7 +70,7 @@ object CanvasCache {
      * choice [com.music.ochord.playback.AudioCache] makes for audio.
      */
     fun dataSourceFactory(upstream: DataSource.Factory): DataSource.Factory =
-        CacheDataSource.Factory()
+        if (limiter.maxBytes == 0L) upstream else CacheDataSource.Factory()
             .setCache(cache)
             .setUpstreamDataSourceFactory(upstream)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)

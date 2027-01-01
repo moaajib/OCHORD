@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">از Apple Music، Spotify، نشانی YouTube یا پروندهٔ CSV / TXT / M3U</string>
     <string name="ochord_pref_28">جلد با گوشه‌های گرد، دایره، مربع گرد، مربع یا کپسول</string>
     <string name="ochord_pref_29">چرخش پیوستهٔ جلد پخش‌کنندهٔ کوچک هنگام پخش</string>
-    <string name="ochord_pref_30">پخش‌کنندهٔ کوچک سه‌بخشی به سبک Apple Music با نوارهای پیش‌فرض 700×60 dp، نوار کناری و پیمایش اختیاری در بالا</string>
+    <string name="ochord_pref_30">پخش‌کنندهٔ کوچک سه‌بخشی به سبک Apple Music با نوارهای پیش‌فرض 600×65 / 700×60 dp، نوار کناری و پیمایش اختیاری در بالا</string>
     <string name="ochord_pref_31">انتقال نوار شناور به وسط بالای صفحه و خاموش کردن پویانمایی پیمایش</string>
     <string name="ochord_pref_32">نمایش دکمه‌های پخش تصادفی و تکرار در چپ پخش‌کنندهٔ کوچک تبلت</string>
     <string name="ochord_pref_33">باز کردن مستقیم منوی آهنگ پخش‌کنندهٔ اصلی از بخش راست</string>

@@ -164,7 +164,7 @@
     <string name="downloaded">Downloaded</string>
     <string name="explore">Explore</string>
     <string name="library">Library</string>
-    <string name="library_sign_in_description">Sign in to your Google account to see your Favourite Songs, playlists, and YouTube Music history.</string>
+    <string name="library_sign_in_description">Sign in to see your YouTube Music library and history.</string>
     <string name="new_playlist">New playlist</string>
     <string name="on_device">On Device</string>
     <string name="personalized_recommendations">Get personalized recommendations for you</string>

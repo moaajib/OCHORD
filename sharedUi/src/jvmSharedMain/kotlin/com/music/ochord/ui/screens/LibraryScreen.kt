@@ -168,7 +168,6 @@ fun LibraryScreen(
     recentItems: List<ShelfItem> = emptyList(),
     pinnedAlbumFallbacks: List<ShelfItem> = emptyList(),
     emptyMessage: String? = null,
-    tools: (@Composable (List<ShelfItem>) -> Unit)? = null,
     viewType: LibraryViewType = LibraryViewType.GRID,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
@@ -236,7 +235,7 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = contentPadding,
             ) {
-                if (pinnedItems.isEmpty() && recentItems.isEmpty()) {
+                if (links.isEmpty() && pinnedItems.isEmpty() && recentItems.isEmpty()) {
                     item(key = "downloaded_empty", contentType = "downloaded_empty") {
                         MessageState(
                             message = emptyMessage ?: "No downloaded music yet.\nDownload a playlist, Favourite Songs, or a saved album to listen offline.",
@@ -346,7 +345,6 @@ fun LibraryScreen(
             if (links.isNotEmpty()) {
                 item(key = "links", contentType = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
-            if (tools != null) item(key = "personal-library", contentType = "personal-library") { tools(availablePlaylists) }
             if (collection.isNotEmpty() || filterOpen) {
                 item(key = "collection-header", contentType = "collection-header") {
                     Row(
@@ -397,11 +395,9 @@ fun LibraryScreen(
             }
             when {
                 !signedIn -> item(key = "Library-single-2", contentType = "Library-single-2") {
-                    MessageState(
-                        message = stringResource(Res.string.library_sign_in_description),
-                        actionLabel = stringResource(Res.string.sign_in),
-                        onAction = onSignIn,
-                    )
+                com.music.ochord.ui.components.SignInBanner(home = true, onSignIn = onSignIn,
+                    modifier = Modifier.padding(vertical = 16.dp),
+                    motion = LocalArtworkMotion.current && !listState.isScrollInProgress)
                 }
                 offlineMode -> Unit
                 state is UiState.Loading && collection.isEmpty() -> librarySkeleton()
@@ -463,7 +459,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                         } else {
                             Column(Modifier.weight(1f)) {
                                 Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 41.dp)
+                                    Modifier.fillMaxWidth().heightIn(min = 52.dp)
                                         .clickable { onClick(link.item) }.padding(horizontal = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -477,7 +473,7 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                                     Spacer(Modifier.width(LINK_ICON_GAP))
                                     Text(
                                         link.item.title,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp),
                                         color = MaterialTheme.colorScheme.onBackground,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
@@ -499,8 +495,8 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
     }
 }
 
-private val LINK_ICON_SIZE = 23.dp
-private val LINK_ICON_GAP = 14.dp
+private val LINK_ICON_SIZE = 26.dp
+private val LINK_ICON_GAP = 16.dp
 
 /** Up to 6 pinned playlists: 3 columns in portrait, 6 columns in landscape/tablet. */
 @OptIn(ExperimentalFoundationApi::class)

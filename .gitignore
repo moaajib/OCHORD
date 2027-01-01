@@ -50,3 +50,12 @@ AGENTS.md
 
 # Claude Code session files (launch configs, worktrees)
 .claude/
+
+# Private local signing and service configuration
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+google-services.json

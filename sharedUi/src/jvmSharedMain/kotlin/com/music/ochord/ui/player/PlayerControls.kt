@@ -48,6 +48,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.zIndex
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -140,7 +141,6 @@ import com.music.ochord.ui.haptics.rememberHaptics
 import com.music.ochord.ui.icons.OchordIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.ochord.data.NerdStats
-import com.music.ochord.data.listentogether.PartyMember
 import com.music.ochord.data.settings.AudioQuality
 import com.music.ochord.data.model.Song
 import java.util.Locale
@@ -239,7 +239,8 @@ internal fun PlayerScrubber(
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
-    val showTotalDuration by PlayerSettings.showTotalDuration.collectAsStateWithLifecycle()
+    val durationSettings = PlayerSettings
+    val showTotalDuration by durationSettings.showTotalDuration.collectAsStateWithLifecycle()
     val totalDuration = durationMs.takeIf { it > 0L }
     Column(Modifier.fillMaxWidth()) {
         val ink = sliderInk()
@@ -284,6 +285,9 @@ internal fun PlayerScrubber(
                     color = timeColor,
                 )
                 Text(
+                    modifier = Modifier.clickable(enabled = totalDuration != null,
+                        onClickLabel = if (showTotalDuration) "Show remaining time" else "Show total duration",
+                        onClick = durationSettings::toggleDuration).padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
                     text = if (showTotalDuration && totalDuration != null) {
                         formatTime(totalDuration)
                     } else {
@@ -682,6 +686,8 @@ internal fun VolumeRow(
 /** Lyrics, output (and party when shown), and queue in every player pane. */
 @Composable
 internal fun PlayerActionRow(
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
     lyricsOpen: Boolean,
     queueOpen: Boolean,
     repeatMode: Int,
@@ -692,27 +698,28 @@ internal fun PlayerActionRow(
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
     onOpenOutput: () -> Unit,
-    onListenTogether: () -> Unit,
+    onOpenPipeline: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
 ) {
-    val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
+    val configured by PlayerSettings.bottomActions.collectAsStateWithLifecycle()
     val showAudioOutputButton by PlayerSettings.showAudioOutputButton.collectAsStateWithLifecycle()
-    val inParty = rememberPartyBadge().inParty
-    // Just the output glyph in the middle.
-    val compact = !showPartyButton && !inParty
+    val party = rememberPartyBadge()
+    val actions = configured.toMutableList().apply {
+        if (showAudioOutputButton) add(1, "Output")
+        if (party.inParty) {
+            if (size >= 4) removeAt(indexOfLast { it != "Lyrics" && it != "Queue" })
+            add(1, "Party")
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Keep the original output/party spacing and the closer inset for a
-        // lone output glyph. Only party visibility changes the spacing now.
-        val edgeInset = 52.dp
-        Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = edgeInset),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier.align(Alignment.CenterStart),
-            ) {
-                BottomGlyph(
+        val inset = ((maxWidth - BOTTOM_ACTION_SIZE * actions.size) / 2).coerceIn(0.dp, if (actions.size == 4) 32.dp else 52.dp)
+        Row(Modifier.fillMaxWidth().padding(horizontal = inset),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            actions.forEach { action ->
+                when (action) {
+                    "Lyrics" -> BottomGlyph(
                     icon = OchordIcons.LyricsQuote,
                     contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
                     // Lyrics and the queue are two things to show in one place, so
@@ -721,70 +728,73 @@ internal fun PlayerActionRow(
                     highlighted = lyricsOpen,
                     vibrant = true,
                 )
-            }
-            when {
-                showAudioOutputButton || inParty -> {
-                    OutputPartyPill(
-                        onOutput = onOpenOutput,
-                        onParty = onListenTogether,
-                        onOpenMembers = onOpenListenTogetherMembers,
-                    )
-                }
-            }
-            val (badgeIcon, badgeStatus) = when {
-                repeatMode == RepeatModes.ONE -> OchordIcons.QueueRepeatOne to Res.string.repeat_one
-                shuffleEnabled -> OchordIcons.QueueShuffle to Res.string.shuffle_on
-                repeatMode == RepeatModes.ALL -> OchordIcons.QueueRepeat to Res.string.repeat_all
-                else -> null to null
-            }
-            // AutoPlay takes the opposite corner, so it shows beside whichever
-            // of shuffle and repeat is up rather than competing for one spot.
-            val anyBadge = badgeIcon != null || autoplayEnabled
-            // Keep the glyphs' shared artwork blend, but lay the press disc
-            // behind that layer so its translucency isn't dodged with the ink.
-            val blendInParent = anyBadge && LocalPlayerChrome.current
-            val status = listOfNotNull(
-                badgeStatus?.let { stringResource(it) },
-                if (autoplayEnabled) stringResource(Res.string.autoplay_on) else null,
-            ).joinToString(", ").takeIf { it.isNotEmpty() && !queueOpen }
-            Box(
-                Modifier
-                    .align(Alignment.CenterEnd)
-                    .then(if (badgeIcon != null) Modifier.queueRepeatDisc(queueRepeatBadgePresence) else Modifier)
-                    .then(if (autoplayEnabled) Modifier.queueRepeatDisc(queueAutoplayBadgePresence, bottom = true) else Modifier)
-                    .then(
-                        when {
-                            blendInParent && queueOpen && !BOTTOM_ROW_BRIGHT -> Modifier.additiveChrome(true)
-                            blendInParent -> Modifier.brightRowChrome(blendInParent)
-                            // Even in plain mode, the cut-out must erase only queue ink.
-                            anyBadge -> Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            else -> Modifier
-                        },
-                    ),
-            ) {
-                BottomGlyph(
-                    icon = OchordIcons.Queue,
-                    contentDescription = stringResource(Res.string.up_next),
-                    onClick = onToggleQueue,
-                    highlighted = queueOpen,
-                    haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
-                    vibrant = true,
-                    statusDescription = status,
-                    blendInParent = blendInParent,
-                )
-                if (badgeIcon != null) {
-                    // Draw above the selected cut-out, not into it. This overlay
-                    // measures only after the unchanged button fixes the size.
-                    QueueRepeatBadge(badgeIcon, queueRepeatBadgePresence, blendInParent, Modifier.matchParentSize())
-                }
-                if (autoplayEnabled) {
-                    QueueRepeatBadge(
-                        OchordIcons.Infinity,
-                        queueAutoplayBadgePresence,
-                        blendInParent,
-                        Modifier.matchParentSize(),
-                        bottom = true,
-                    )
+                    "Shuffle" -> BottomGlyph(OchordIcons.QueueShuffle, "Shuffle", onToggleShuffle, highlighted = shuffleEnabled, iconSize = 28.dp, vibrant = true)
+                    "Loop" -> BottomGlyph(if (repeatMode == RepeatModes.ONE) OchordIcons.QueueRepeatOne else OchordIcons.QueueRepeat,
+                        "Loop", onCycleRepeat, highlighted = repeatMode != RepeatModes.OFF, iconSize = 29.dp, vibrant = true)
+                "Cast" -> BottomGlyph(Icons.Rounded.Cast, "Cast", PlayerPlatform.host::openCastSettings, iconSize = 23.dp, vibrant = true)
+                "Audio pipeline" -> BottomGlyph(OchordIcons.AirPlay, "Audio pipeline", onOpenPipeline, iconSize = 22.dp, vibrant = true)
+                "Output" -> BottomGlyph(Icons.Rounded.Headphones, stringResource(Res.string.audio_output), onOpenOutput, vibrant = true)
+                "Party" -> BottomGlyph(Icons.Rounded.Person,
+                    stringResource(Res.string.listen_together_open_count, party.members),
+                    onOpenListenTogetherMembers, highlighted = true)
+                    "Queue" -> {
+                        val (badgeIcon, badgeStatus) = when {
+                            repeatMode == RepeatModes.ONE -> OchordIcons.QueueRepeatOne to Res.string.repeat_one
+                            shuffleEnabled -> OchordIcons.QueueShuffle to Res.string.shuffle_on
+                            repeatMode == RepeatModes.ALL -> OchordIcons.QueueRepeat to Res.string.repeat_all
+                            else -> null to null
+                        }
+                        // AutoPlay takes the opposite corner, so it shows beside whichever
+                        // of shuffle and repeat is up rather than competing for one spot.
+                        val anyBadge = badgeIcon != null || autoplayEnabled
+                        // Keep the glyphs' shared artwork blend, but lay the press disc
+                        // behind that layer so its translucency isn't dodged with the ink.
+                        val blendInParent = anyBadge && LocalPlayerChrome.current
+                        val status = listOfNotNull(
+                            badgeStatus?.let { stringResource(it) },
+                            if (autoplayEnabled) stringResource(Res.string.autoplay_on) else null,
+                        ).joinToString(", ").takeIf { it.isNotEmpty() && !queueOpen }
+                        Box(
+                            Modifier
+                                
+                                .then(if (badgeIcon != null) Modifier.queueRepeatDisc(queueRepeatBadgePresence) else Modifier)
+                                .then(if (autoplayEnabled) Modifier.queueRepeatDisc(queueAutoplayBadgePresence, bottom = true) else Modifier)
+                                .then(
+                                    when {
+                                        blendInParent && queueOpen && !BOTTOM_ROW_BRIGHT -> Modifier.additiveChrome(true)
+                                        blendInParent -> Modifier.brightRowChrome(blendInParent)
+                                        // Even in plain mode, the cut-out must erase only queue ink.
+                                        anyBadge -> Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                                        else -> Modifier
+                                    },
+                                ),
+                        ) {
+                            BottomGlyph(
+                                icon = OchordIcons.Queue,
+                                contentDescription = stringResource(Res.string.up_next),
+                                onClick = onToggleQueue,
+                                highlighted = queueOpen,
+                                haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
+                                vibrant = true,
+                                statusDescription = status,
+                                blendInParent = blendInParent,
+                            )
+                            if (badgeIcon != null) {
+                                // Draw above the selected cut-out, not into it. This overlay
+                                // measures only after the unchanged button fixes the size.
+                                QueueRepeatBadge(badgeIcon, queueRepeatBadgePresence, blendInParent, Modifier.matchParentSize())
+                            }
+                            if (autoplayEnabled) {
+                                QueueRepeatBadge(
+                                    OchordIcons.Infinity,
+                                    queueAutoplayBadgePresence,
+                                    blendInParent,
+                                    Modifier.matchParentSize(),
+                                    bottom = true,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1283,384 +1293,23 @@ private val PLAYER_PRESS_CIRCLE_DIAMETER = 60.dp
  */
 private const val PLAYER_SKIP_HEIGHT_SCALE = 0.85f
 
-private val BOTTOM_ACTION_SIZE = 44.dp
+private val BOTTOM_ACTION_SIZE = 48.dp
 
 /** What the lyrics and queue glyphs are drawn at inside [BOTTOM_ACTION_SIZE]. */
-private val BOTTOM_ICON_SIZE = 22.dp
+private val BOTTOM_ICON_SIZE = 25.dp
 
-/**
- * The lit lyrics/queue tile, measured off Apple Music's: the glyph fills about
- * three quarters of it, its corners about a fifth, and it is the tint at a
- * little over half strength so the artwork still colours it.
- */
 private val BOTTOM_ACTIVE_TILE_SIZE = 35.dp
 private val BOTTOM_ACTIVE_TILE_CORNER = 7.dp
 private const val BOTTOM_ACTIVE_TILE_ALPHA = 0.62f
 
-/**
- * One half of the output capsule — wider than it is tall, so the capsule reads
- * as a capsule rather than as two circles that have been pushed together.
- */
-// The count reserve is kept on both halves, so entering a party never makes
-// the capsule lopsided or shifts the queue control beside it.
-private val PILL_SEGMENT_WIDTH = 64.dp
-
-/**
- * Optical sizes, not equal ones.
- *
- * Headphones is a tall, narrow glyph and Person a taller, narrower one, so
- * drawn at the same nominal size the second reads as the bigger of the two.
- * These are the numbers at which they look like a matched pair. Every other
- * output glyph is fitted to the box Headphones fills at that size — 75% of it
- * tall, at most 85% wide — either in its own drawable or by
- * [PILL_OUTPUT_WIDE_SIZE] / [PILL_OUTPUT_TALL_SIZE] for the Material ones.
- */
-private val PILL_OUTPUT_SIZE = 23.dp
-private val PILL_PARTY_SIZE = 22.dp
-
-/** Cast and Tv run 92% of their box wide; at 23dp they read bigger than the rest. */
-private val PILL_OUTPUT_WIDE_SIZE = 21.dp
-
-/**
- * AirPlay fills its whole box, where the Material glyphs either side leave a
- * margin in theirs, so it is drawn smaller to stand the same height: about
- * 22dp on its own in the bottom row.
- */
-private val PILL_OUTPUT_AIRPLAY_SIZE = 19.5.dp
-
-/** Watch is drawn the full height of its box. */
-private val PILL_OUTPUT_TALL_SIZE = 17.dp
-
-/**
- * The earphones are half again as wide as they are tall, so at 23dp the width
- * limit leaves them little over half their box tall, well short of the glyphs
- * either side. Past that limit on purpose: the pair is mostly air, and reads no
- * wider than its neighbours do.
- */
-private val PILL_OUTPUT_BUDS_SIZE = 29.dp
-
-/** What a segment's glyph is drawn at when it has no optical quirk to correct. */
-private val PILL_ICON_SIZE = 24.dp
-
-/** How wide a capsule of [segments] comes out, dividers included. */
-private fun pillWidth(segments: Int): Dp =
-    PILL_SEGMENT_WIDTH * segments + 1.dp * (segments - 1)
-
-/**
- * A row of controls joined into one capsule.
- *
- * The join is a hairline rather than a gap, which is what makes several
- * controls read as a single object — the output and party choices in the player.
- */
-@Composable
-private fun Pill(
-    modifier: Modifier = Modifier,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        modifier = modifier
-            .height(BOTTOM_ACTION_SIZE)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.12f))
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            ),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content,
-    )
-}
-
-@Composable
-private fun PillDivider() {
-    Box(
-        Modifier
-            .width(1.dp)
-            .fillMaxHeight()
-            .background(Color.White.copy(alpha = 0.20f)),
-    )
-}
-
-/**
- * The two ends of "where is this playing": the output capsule.
- *
- * Both halves answer the same question and so belong to one control rather than
- * two glyphs that happen to sit side by side — the device the sound leaves by
- * (see [rememberOutputGlyph]), the party for which *people* it reaches.
- *
- * Video vs audio-only used to live here as a third segment; it now lives in
- * the player's own three-dot menu, beside Revert to original and Upgrade
- * quality — the same kind of choice, offered the same way. This capsule is
- * back to the two icons it always otherwise had, at their original spacing.
- */
-@Composable
-private fun OutputPartyPill(
-    onOutput: () -> Unit,
-    onParty: () -> Unit,
-    /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
-    onOpenMembers: () -> Unit,
-) {
-    val badge = rememberPartyBadge()
-    val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
-    val output = rememberOutputGlyph()
-    // Party half hidden only outside a party: once in one, this is the way to
-    // who's in it. Without it the output glyph stands alone, drawn like the
-    // lyrics and queue glyphs either side rather than as half a capsule.
-    if (!shown && !badge.inParty) {
-        BottomGlyph(
-            icon = output.icon,
-            iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
-            vibrant = true,
-        )
-        return
-    }
-    Pill {
-        PillSegment(
-            icon = output.icon,
-            iconSize = output.size,
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
-            vibrant = true,
-        )
-        PillDivider()
-        PillSegment(
-            // Person rather than Groups: the three-person glyph is drawn half
-            // the height of Headphones and wider than the segment holding it,
-            // so the two halves of the capsule never looked like a pair.
-            icon = Icons.Rounded.Person,
-            iconSize = PILL_PARTY_SIZE,
-            // The count is here and nowhere else: spoken, it is the whole
-            // point of the control; drawn, it would cost the capsule its
-            // symmetry for something the caption below already implies.
-            contentDescription = if (badge.inParty) {
-                stringResource(Res.string.listen_together_open_count, badge.members)
-            } else {
-                stringResource(Res.string.listen_together_open)
-            },
-            // Already in a party, this opens who's in it rather than the
-            // settings page directly; there is nothing to create or join once
-            // there is a party, so [onParty] only ever fires beforehand.
-            onClick = if (badge.inParty) onOpenMembers else onParty,
-            highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
-        )
-    }
-}
-
-/**
- * What the output segment shows: the thing the music is coming out of, the way
- * Apple Music's AirPlay button does — the phone, buds, a speaker — rather than
- * headphones whatever is actually playing it.
- *
- */
-@Composable
-private fun rememberOutputGlyph(): OutputGlyph {
-    val active = rememberAudioOutputs().firstOrNull { it.isActive }
-        return when (active?.kind) {
-            // No active row is the phone too — the caption under the pill
-            // says "This phone" in the same case. AirPlay rather than a phone:
-            // on the phone itself the button's job is to send it elsewhere.
-            null, AudioOutputKind.PHONE -> OutputGlyph(OchordIcons.AirPlay, PILL_OUTPUT_AIRPLAY_SIZE)
-            AudioOutputKind.BLUETOOTH -> when (active.form) {
-                BluetoothForm.BUDS -> OutputGlyph(vectorResource(Res.drawable.ic_output_buds), PILL_OUTPUT_BUDS_SIZE)
-                BluetoothForm.SPEAKER -> OutputGlyph(vectorResource(Res.drawable.ic_output_speaker))
-                BluetoothForm.CAR -> OutputGlyph(Icons.Rounded.DirectionsCar)
-                // Headphones doubles as the neutral "some audio device" glyph:
-                // a device that won't say what it is gets that, not a guess.
-                BluetoothForm.HEADPHONES, BluetoothForm.UNKNOWN -> OutputGlyph(Icons.Rounded.Headphones)
-            }
-            AudioOutputKind.WIRED, AudioOutputKind.USB -> OutputGlyph(Icons.Rounded.Headphones)
-            AudioOutputKind.HDMI -> OutputGlyph(Icons.Rounded.Tv, PILL_OUTPUT_WIDE_SIZE)
-            AudioOutputKind.OTHER -> OutputGlyph(vectorResource(Res.drawable.ic_output_speaker))
-        }
-}
-
-/** An output glyph and the size that makes it match the others — see [PILL_OUTPUT_SIZE]. */
-private data class OutputGlyph(val icon: ImageVector, val size: Dp = PILL_OUTPUT_SIZE)
-
-/**
- * One control inside a [Pill] — [BottomGlyph]'s twin, squared off.
- *
- * Same behaviour down to the tap window, and deliberately not the same
- * composable: a glyph's highlight is a circle sized to itself, and a segment's
- * has to fill its share of the capsule edge to edge or the join stops reading
- * as one.
- */
-@Composable
-private fun PillSegment(
-    contentDescription: String,
-    onClick: () -> Unit,
-    icon: ImageVector? = null,
-    iconSize: Dp = PILL_ICON_SIZE,
-    label: String? = null,
-    trailingLabel: String? = null,
-    highlighted: Boolean = false,
-    haptic: Haptic = Haptic.Tap,
-    loading: Boolean = false,
-    /** See [BottomGlyph], where the same window means the same thing. */
-    tapWindowMs: Long = 0L,
-    /** Per-segment override — see [OutputPartyPill]'s three-up capsule. */
-    width: Dp = PILL_SEGMENT_WIDTH,
-    /** See [BottomGlyph], where the same flag means the same thing. */
-    vibrant: Boolean = false,
-) {
-    val haptics = rememberHaptics()
-    val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
-    val chrome = LocalPlayerChrome.current
-    Box(
-        modifier = Modifier
-            .width(width)
-            .height(BOTTOM_ACTION_SIZE)
-            // Round the highlight and both fades, not inside them — see [CircleGlyph].
-            .additiveChrome(chrome && !vibrant)
-            .background(if (highlighted) Color.White.copy(alpha = 0.14f) else Color.Transparent)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                enabled = !loading,
-            ) {
-                val now = uptimeMillis()
-                if (now - lastTap.longValue >= tapWindowMs) {
-                    lastTap.longValue = now
-                    haptics.play(haptic)
-                    onClick()
-                }
-            }
-            .semantics { this.contentDescription = contentDescription },
-        contentAlignment = Alignment.Center,
-    ) {
-        val tint = when {
-            vibrant && chrome -> brightRowInk()
-            !highlighted -> chromeWhite(0.75f)
-            chrome -> Color.White.copy(alpha = CHROME_FULL_ALPHA)
-            else -> Color.White
-        }
-        Crossfade(
-            targetState = loading,
-            modifier = Modifier.vibrantChrome(chrome && vibrant),
-            animationSpec = tween(durationMillis = 200),
-            label = "pillSegmentLoading",
-        ) { isLoading ->
-            if (isLoading) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(17.dp),
-                    color = Color.White,
-                    strokeWidth = 2.dp,
-                )
-            } else if (icon != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // The size travels with the icon, so the outgoing glyph
-                    // fades at its own size rather than the incoming one's.
-                    Crossfade(
-                        targetState = icon to iconSize,
-                        animationSpec = tween(durationMillis = 200),
-                        label = "pillSegmentIcon",
-                    ) { (currentIcon, currentSize) ->
-                        Icon(
-                            imageVector = currentIcon,
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(currentSize),
-                        )
-                    }
-                    if (trailingLabel != null) {
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = trailingLabel,
-                            color = tint,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
-            } else if (label != null) {
-                Text(
-                    text = label,
-                    color = tint,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-    }
-}
-
-/**
- * The line under the transport: normally the output, and the party's name
- * whenever there is one.
- *
- * A party overrides the output rather than sitting beside it because the two
- * are not the same kind of fact. "Alex's Phone" answers which speaker in
- * this room; once there are four devices playing the same song, the room is no
- * longer what the listener is checking. The tap follows the label — whichever
- * one is on screen is the thing it opens.
- */
-@Composable
-internal fun OutputCaption(
-    accountName: String?,
-    onOpenOutput: () -> Unit,
-    /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
-    onOpenMembers: () -> Unit,
-) {
-    val badge = rememberPartyBadge()
-    val outputName = rememberAudioOutputName(accountName)
-    val outputFormat by PlayerPlatform.host.outputFormat.collectAsStateWithLifecycle()
-    // The shine means one thing: the DAC has this track to itself, bit-perfect
-    // or at the most the DAC can take. Anything weaker — a hi-res stream on a
-    // float-capable route — still passes through Android's mixer, which may
-    // resample it, so it no longer earns the same mark.
-    // The host's first name, exactly as the output line already shortens the
-    // account's — "Alex's Jam" alongside "Alex's Phone".
-    val jamName = badge.hostFirstName
-        ?.let { stringResource(Res.string.listen_together_jam, it) }
-        ?: stringResource(Res.string.listen_together_jam_unnamed)
-    val captionModifier = Modifier
-        .fillMaxWidth(0.65f)
-        .additiveChrome(LocalPlayerChrome.current)
-        .clickable { if (badge.inParty) onOpenMembers() else onOpenOutput() }
-    if (!badge.inParty && (outputFormat.bitPerfect || outputFormat.dacLimited)) {
-        ShimmerText(
-            text = outputName,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-            ),
-            modifier = captionModifier,
-        )
-    } else {
-        Text(
-            text = if (badge.inParty) jamName else outputName,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-            color = chromeWhite(0.55f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = captionModifier,
-        )
-    }
-}
-
-/** The three fields of a party the player draws — see [OutputPartyPill]. */
 private data class PartyBadge(
     val inParty: Boolean,
     val members: Int,
-    val hostFirstName: String?,
 )
 
 private fun PartyUi.badge(): PartyBadge = PartyBadge(
     inParty = inParty,
     members = members.size,
-    hostFirstName = members.firstOrNull(PartyMember::isHost)
-        ?.displayName
-        ?.trim()
-        ?.split(Regex("\\s+"))
-        ?.firstOrNull()
-        ?.takeIf { it.isNotBlank() },
 )
 
 /**
@@ -1687,7 +1336,7 @@ internal fun rememberControlsLocked(): Boolean {
  *
  * `distinctUntilChanged` is the point of this: the party's own state is
  * replaced on every heartbeat and every position report, none of which move any
- * of these three fields.
+ * of these fields.
  */
 @Composable
 private fun rememberPartyBadge(): PartyBadge {

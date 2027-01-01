@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Från Apple Music, Spotify, YouTube-länk eller CSV / TXT / M3U-fil</string>
     <string name="ochord_pref_28">Välj rundade, runda, mjukt fyrkantiga, fyrkantiga eller kapselformade omslag</string>
     <string name="ochord_pref_29">Rotera omslaget i minispelaren under uppspelning</string>
-    <string name="ochord_pref_30">Minispelare i Apple Music-stil med tre zoner, fält på 700×60 dp, sidofält och valfri navigering överst</string>
+    <string name="ochord_pref_30">Minispelare i Apple Music-stil med tre zoner, fält på 600×65 / 700×60 dp, sidofält och valfri navigering överst</string>
     <string name="ochord_pref_31">Centrerar det flytande fältet överst och stänger av animerad navigering</string>
     <string name="ochord_pref_32">Visa blanda och upprepa till vänster i surfplattans minispelare</string>
     <string name="ochord_pref_33">Öppna huvudspelarens låtmeny från den högra zonen</string>

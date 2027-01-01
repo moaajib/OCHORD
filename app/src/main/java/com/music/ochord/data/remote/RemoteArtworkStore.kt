@@ -77,7 +77,7 @@ object RemoteArtworkStore {
             val dir = File(context.cacheDir, "remote_art").apply { mkdirs() }
             val file = File(dir, "${cacheKey(key)}.${extensionFor(picture.mime)}")
             runCatching {
-                file.outputStream().use { it.write(picture.bytes) }
+                com.music.ochord.CacheStorage.writeArt(file, picture.bytes)
                 evict(dir)
             }.getOrNull() ?: return@withContext null
             Uri.fromFile(file).toString()

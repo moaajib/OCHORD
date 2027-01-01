@@ -144,7 +144,8 @@ fun GlassNavBar(
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
     val selectedColor = com.music.ochord.ui.theme.LocalAccentColor.current
-    val unselectedColor = contentColor.copy(alpha = 0.86f)
+    val selectedTint by rememberUpdatedState(selectedColor)
+    val inactiveTint by rememberUpdatedState(contentColor.copy(alpha = 0.86f))
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -327,8 +328,8 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor, selectedColor, horizontalPill, topNavDepth) {
-            listOf(selectedIndex, tabs, contentColor, selectedColor, horizontalPill, topNavDepth)
+        contentKey = remember(selectedIndex, tabs, horizontalPill, topNavDepth) {
+            listOf(selectedIndex, tabs, horizontalPill, topNavDepth)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.
@@ -336,7 +337,6 @@ fun GlassNavBar(
     ) {
         tabs.forEachIndexed { index, tab ->
             val isSelected = index == selectedIndex
-            val tint = if (isSelected) selectedColor else unselectedColor
             val onClick = {
                 if (isSelected) {
                     currentActiveTap()
@@ -351,6 +351,7 @@ fun GlassNavBar(
             val topActiveWeight = FontWeight((500 + 300 * topNavDepth).roundToInt().coerceIn(400, 900))
             val topInactiveWeight = FontWeight((400 + 250 * topNavDepth).roundToInt().coerceIn(400, 800))
             val icon = @Composable {
+                val tint = if (isSelected) selectedTint else inactiveTint
                 if (!horizontalPill || isSearchTab) {
                     Icon(
                         imageVector = tab.icon,
@@ -372,6 +373,7 @@ fun GlassNavBar(
                 }
             }
             val title = @Composable {
+                val tint = if (isSelected) selectedTint else inactiveTint
                 if (!horizontalPill) {
                     Text(
                         text = tab.label,

@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">จาก Apple Music, Spotify, ลิงก์ YouTube หรือไฟล์ CSV / TXT / M3U</string>
     <string name="ochord_pref_28">เลือกปกมุมมน วงกลม สี่เหลี่ยมโค้ง สี่เหลี่ยมจัตุรัส หรือแคปซูล</string>
     <string name="ochord_pref_29">หมุนปกเครื่องเล่นย่อต่อเนื่องขณะเล่น</string>
-    <string name="ochord_pref_30">เครื่องเล่นย่อสามส่วนสไตล์ Apple Music แถบเริ่มต้น 700×60 dp แถบด้านข้าง และตัวเลือกนำทางด้านบน</string>
+    <string name="ochord_pref_30">เครื่องเล่นย่อสามส่วนสไตล์ Apple Music แถบเริ่มต้น 600×65 / 700×60 dp แถบด้านข้าง และตัวเลือกนำทางด้านบน</string>
     <string name="ochord_pref_31">ย้ายแถบนำทางลอยไปกึ่งกลางด้านบนและปิดภาพเคลื่อนไหวแถบนำทาง</string>
     <string name="ochord_pref_32">แสดงปุ่มสุ่มและเล่นซ้ำด้านซ้ายของเครื่องเล่นย่อบนแท็บเล็ต</string>
     <string name="ochord_pref_33">เปิดเมนูเพลงของเครื่องเล่นหลักจากส่วนขวาโดยตรง</string>

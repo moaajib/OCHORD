@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.sp
 import com.google.zxing.oned.EAN13Writer
 import com.music.ochord.R
 import com.music.ochord.data.canvas.AlbumEdition
+import com.music.ochord.data.canvas.ReleaseCodes
+import com.music.ochord.data.canvas.validReleaseCode
 import com.music.ochord.data.canvas.AlbumQuality
 import com.music.ochord.data.canvas.AppleMusicCanvas
 import com.music.ochord.data.localAlbumTags
@@ -66,14 +68,27 @@ internal fun rememberAlbumEdition(page: DetailPage, artist: String, songs: List<
     LaunchedEffect(page.browseId, page.title, artist, year, songs.size, explicit, source, online) {
         if (songs.isEmpty()) return@LaunchedEffect
         try {
-            val result = withContext(Dispatchers.IO) {
-                when {
-                    local && source != null -> localAlbumTags(context, source)
-                    online && artist.isNotBlank() -> AppleMusicCanvas.albumEdition(page.title, artist, year, songs.size, explicit)
-                    else -> null
-                }
-            }
-            if (result != null) edition = result
+            val prefs = context.getSharedPreferences("release_codes", 0)
+            val key = listOf(page.browseId, page.title, artist, year, songs.size, explicit)
+                .joinToString("\u001f")
+            val cached = withContext(Dispatchers.IO) { validReleaseCode(prefs.getString(key, null)) }
+            edition = edition.copy(code = cached)
+            val apple = if (online && artist.isNotBlank()) withContext(Dispatchers.IO) {
+                try { AppleMusicCanvas.albumEdition(page.title, artist, year, songs.size, explicit) }
+                catch (e: CancellationException) { throw e }
+                catch (_: Exception) { null }
+            } else null
+            val known = validReleaseCode(apple?.code) ?: cached
+            edition = (apple ?: edition).copy(code = known)
+            val fallback = if (known == null && online && artist.isNotBlank()) withContext(Dispatchers.IO) {
+                ReleaseCodes.find(page.title, artist, year, songs.size, explicit)
+            } else null
+            val tags = if (source != null && (local || (known == null && fallback == null))) {
+                withContext(Dispatchers.IO) { localAlbumTags(context, source) }
+            } else null
+            val code = if (local) validReleaseCode(tags?.code) else known ?: fallback ?: validReleaseCode(tags?.code)
+            edition = (apple ?: tags ?: edition).copy(code = code)
+            if (!local && code != null && code != cached) prefs.edit().putString(key, code).apply()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

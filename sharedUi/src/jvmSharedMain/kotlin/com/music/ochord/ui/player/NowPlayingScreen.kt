@@ -508,13 +508,6 @@ private val CONTROL_GAP_SPREAD_MAX = 24.dp
  */
 private var lastControlSpread: Dp = 0.dp
 
-/**
- * Whether the full-bleed banner had settled the last time the player was open
- * — the same kind of head start as [lastControlSpread], for the same reason:
- * the player is torn down with its sheet, and without this every open would
- * start on the card and then grow it out into the banner it was a moment ago.
- */
-private var lastHeroSettled = false
 
 internal fun bannerCropShare(progress: Float) = dockSmoothStep((progress - .48f) / .52f)
 
@@ -1028,7 +1021,6 @@ fun NowPlayingScreen(
     savedMotion: com.music.ochord.data.canvas.CanvasArtwork? = null,
     queueDownloads: Boolean = false,
     design: PlayerDesign = PlayerDesign(),
-    saver: (@Composable (String?) -> Modifier)? = null,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -1585,13 +1577,6 @@ fun NowPlayingScreen(
     val heroMode = spotifyCanvasOnPhone ||
         (fullBleedArt && playerFillsWindow(windowWidth))
     fun coverLoaded() = art.loaded
-    var heroSettled by remember { mutableStateOf(lastHeroSettled) }
-    LaunchedEffect(art, coverEntry, canvasRenderedState) {
-        if (heroSettled) return@LaunchedEffect
-        snapshotFlow { art.loaded || canvasRenderedState.value }.first { it }
-        heroSettled = true
-        lastHeroSettled = true
-    }
     // The clip that gets the banner, if any. Hoisted because the sleeve keys
     // its opacity on exactly what is mounted here: both are decided in the same
     // composition pass, so the still art is whole again in the very frame the
@@ -1651,21 +1636,10 @@ fun NowPlayingScreen(
             spotifyCanvasControlsOpen = true
         }
     }
-    // Whether the banner is the presentation at all: full-bleed is on, and there
-    // is something to blow out. The collapse is deliberately *not* part of this:
-    // the sleeve goes from banner to thumbnail as one movement, rather than the
-    // banner waiting on a threshold and then dissolving into a finished
-    // thumbnail — see `sleeveRect` down in the layout.
-    val settlingToSquare = false
+    // Start at the selected geometry while the dock preview supplies the first frame.
     val heroT = animateFloatAsState(
-        targetValue = if (
-            // Latched first, so a clip coming and going isn't listened for
-            // once the banner has settled — see [heroSettled].
-            heroMode && (heroSettled || coverLoaded() || canvasRendered) &&
-                !settlingToSquare
-        ) 1f else 0f,
-        // Keep the ordinary sleeve at the square endpoint after promotion, too.
-        animationSpec = if (settlingToSquare) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
+        targetValue = if (heroMode) 1f else 0f,
+        animationSpec = if (heroMode) snap() else tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "heroCanvas",
     )
     val spotifyChromeAlpha by animateFloatAsState(
@@ -1797,10 +1771,12 @@ fun NowPlayingScreen(
             onToggleLyrics = toggleLyrics,
             onToggleQueue = toggleQueue,
             onOpenOutput = openAudioOutput,
-            onListenTogether = onListenTogether,
+            onToggleShuffle = onToggleShuffle,
+            onCycleRepeat = onCycleRepeat,
+            onOpenPipeline = { showAudioPipeline = true },
             onOpenListenTogetherMembers = openListenTogetherMembers,
         )
-        // OutputCaption ("This phone") removed to match Apple Music's clean bottom icon row.
+
     }
 
     // The drawers and dialogs the player raises over itself. Mounted beside
@@ -1981,7 +1957,7 @@ fun NowPlayingScreen(
     fun sleeveStillBottomPx(): Float = stillBottomPx()
     fun stillFadeFraction(): Float {
         val bottom = sleeveStillBottomPx()
-        if (bottom <= 0f) return HERO_FADE_FRACTION
+        if (bottom <= 0f || heroHeight <= 0.dp) return HERO_FADE_FRACTION
         return (with(density) { heroHeight.toPx() } * HERO_FADE_FRACTION / bottom).coerceIn(0f, 1f)
     }
     // Where a clip starts, read once as it mounts — see each — from its still,
@@ -2036,7 +2012,8 @@ fun NowPlayingScreen(
         dock, dockFrame, sleeveLayer, cardShadow, landscape,
         expandedScale = ::expandedScale,
         shadowOpacity = ::shadowOpacity,
-        usePreview = { !coverLoaded() && !canvasRendered },
+        // Full-bleed previews must pass through the sleeve crop and fade.
+        usePreview = { (landscape || !heroMode) && !coverLoaded() && !canvasRendered },
     )
 
     // The ⋯ menu's frost for the drawers and popups over the player — see
@@ -2048,8 +2025,6 @@ fun NowPlayingScreen(
     DisposableEffect(Unit) { onDispose { reportLiveCanvas(false) } }
     val frostOff by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val frost = if (frostOff) null else PlayerPlatform.host.rememberPlayerFrost()
-    val idleModifier = if (saver != null && isPlaying && !stillMoving && !overlayOpen.value && dockT() >= 1f)
-        saver(remoteArt) else Modifier
     val keyboard = if (!extended) Modifier else Modifier.onKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || controlsLocked) false
         else when (event.key) {
@@ -2063,7 +2038,7 @@ fun NowPlayingScreen(
         }
     }
     FrostedPlayerFrame(
-        modifier = modifier.then(idleModifier).then(keyboard),
+        modifier = modifier.then(keyboard),
         // Off where a music video is the backdrop: it can go bright under the
         // controls. On over a Canvas: the controls only show with its dim and
         // glass deck up, so the glyphs blend into the blurred, darkened clip.
@@ -2226,7 +2201,7 @@ fun NowPlayingScreen(
                                     onOpenMenu = onOpenMenu,
                                     onOpenAlbum = onOpenAlbum,
                                     onOpenArtist = onOpenArtist,
-                                    iconSize = 25.dp,
+                                    iconSize = if (extended) 19.dp else 25.dp,
                                 )
                             },
                             scrubber = {
@@ -3038,12 +3013,11 @@ fun NowPlayingScreen(
                         // the header thumbnail are measured in from the right.
                         fun fromStart(start: Float, width: Float): Float =
                             if (rtl) boxWidthPx - start - width else start
-                        // How far the expanded sleeve is the banner rather than the
-                        // card. Zero until there is a banner to be, which is to say
-                        // until [heroHeight] and the player's width have been measured.
-                        fun bannerShare(): Float = if (heroHeight > 0.dp && playerBounds.width > 0) {
-                            heroT.value
-                        } else 0f
+                        // The first layout already knows the banner size, before
+                        // onSizeChanged and SideEffect publish the measured bounds.
+                        val bannerWidth = playerBounds.width.takeIf { it > 0 }
+                            ?: with(density) { windowWidth.roundToPx() }
+                        fun bannerShare(): Float = if (bannerBottom > 0.dp && bannerWidth > 0) heroT.value else 0f
                         fun bannerShown(): Float = bannerShare() * (1f - p())
                         fun cardScale(): Float = artScale.value + (1f - artScale.value) * p()
                         fun cardRect(): Rect = with(density) {
@@ -3062,12 +3036,12 @@ fun NowPlayingScreen(
                             if (share == 0f) return card
                             val banner = with(density) {
                                 Rect(
-                                    offset = Offset(-(playerBounds.width - boxWidthPx) / 2f, bannerTopPx.toFloat()),
+                                    offset = Offset(-(bannerWidth - boxWidthPx) / 2f, bannerTopPx.toFloat()),
                                     // A portrait clip's still is as tall as the clip
                                     // is, from the same top edge.
                                     size = Size(
-                                        playerBounds.width.toFloat(),
-                                        sleeveStillBottomPx().takeIf { it > 0f } ?: heroHeight.roundToPx().toFloat(),
+                                        bannerWidth.toFloat(),
+                                        sleeveStillBottomPx().takeIf { it > 0f } ?: bannerBottom.roundToPx().toFloat(),
                                     ),
                                 )
                             }
@@ -3077,7 +3051,7 @@ fun NowPlayingScreen(
                         }
                         // The box's left edge in the player — the gutter, which the two
                         // widths give back between them.
-                        val boxLeftPx = ((playerBounds.width - boxWidthPx) / 2f).roundToInt()
+                        val boxLeftPx = ((bannerWidth - boxWidthPx) / 2f).roundToInt()
                         // All dock geometry is sampled by the host draw pass.
                         fun sleeveShown(): Float = bannerShown() * bannerCropShare(dockT())
                         fun sleeveCorner(): Dp = lerp(17.dp, 8.dp, p()) * (1f - bannerShown())
@@ -3216,7 +3190,7 @@ fun NowPlayingScreen(
                                     },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (!coverLoaded() && !canvasRendered) {
+                                if (!coverLoaded() && !canvasRendered && (!heroMode || art.failed)) {
                                     Icon(
                                         imageVector = OchordIcons.MusicNote,
                                         contentDescription = null,
@@ -3239,7 +3213,15 @@ fun NowPlayingScreen(
                                     .drawWithContent {
                                         val frame = still()
                                         if (frame == null) {
-                                            if (coverLoaded() || !canvasRendered) drawContent()
+                                            val preview = dock?.preview
+                                            if (heroMode && !coverLoaded() && !canvasRendered && !art.failed &&
+                                                preview != null && preview.size.width > 0 && preview.size.height > 0) {
+                                                val zoom = maxOf(size.width / preview.size.width, size.height / preview.size.height)
+                                                translate((size.width - preview.size.width * zoom) / 2f,
+                                                    (size.height - preview.size.height * zoom) / 2f) {
+                                                    scale(zoom, zoom, pivot = Offset.Zero) { drawLayer(preview) }
+                                                }
+                                            } else if (coverLoaded() || !canvasRendered) drawContent()
                                         } else if (
                                             stillTakesOver() || !canvasRendered ||
                                             (heroMode && canvasCover.floatValue < 1f)
@@ -3492,6 +3474,7 @@ fun NowPlayingScreen(
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
+                                                fontFamily = LocalPlayerTitleFont.current ?: MaterialTheme.typography.titleLarge.fontFamily,
                                                 fontSize = 20.sp,
                                             ),
                                             color = titleColor,

@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Aus Apple Music, Spotify, YouTube-Link oder CSV-, TXT- oder M3U-Datei</string>
     <string name="ochord_pref_28">Coverform wählen, abgerundet, rund, abgerundetes Quadrat, Quadrat oder Kapsel</string>
     <string name="ochord_pref_29">Cover im Miniplayer während der Wiedergabe drehen</string>
-    <string name="ochord_pref_30">Dreiteiliger Miniplayer im Apple Music-Stil, Leisten mit 700×60 dp, Seitenleiste und optionale Navigation oben</string>
+    <string name="ochord_pref_30">Dreiteiliger Miniplayer im Apple Music-Stil, Leisten mit 600×65 / 700×60 dp, Seitenleiste und optionale Navigation oben</string>
     <string name="ochord_pref_31">Navigation oben zentrieren und animierte Navigationsleiste ausschalten</string>
     <string name="ochord_pref_32">Zufallswiedergabe und Wiederholen links im Tablet-Miniplayer anzeigen</string>
     <string name="ochord_pref_33">Titelmenü des Hauptplayers direkt rechts öffnen</string>

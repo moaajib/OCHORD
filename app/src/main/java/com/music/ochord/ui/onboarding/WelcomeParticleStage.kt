@@ -31,7 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.ochord.R
 import com.music.ochord.data.settings.AppSettings
 import com.music.ochord.sharedui.resources.Res
-import com.music.ochord.sharedui.resources.ochord_silver_logo
+import com.music.ochord.sharedui.resources.ochord_vinyl_note
 import com.music.ochord.ui.components.ochordButtonFace
 import com.music.ochord.ui.performance.PowerState
 import kotlinx.coroutines.Dispatchers
@@ -163,7 +163,7 @@ internal fun WelcomeParticleStage(welcome: Boolean, onGetStarted: () -> Unit) {
             }
         }
         val logoFade by remember { derivedStateOf { emblemAlpha(clock) } }
-        Image(painterResource(Res.drawable.ochord_silver_logo),null,
+        Image(painterResource(Res.drawable.ochord_vinyl_note),null,
             Modifier.align(androidx.compose.ui.AbsoluteAlignment.TopLeft).absoluteOffset { IntOffset((center.x-32*dp).roundToInt(),(center.y-32*dp).roundToInt()) }
                 .size(64.dp).graphicsLayer {
                     alpha = fade * logoFade

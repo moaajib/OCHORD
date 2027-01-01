@@ -133,11 +133,18 @@ private val LightMenu = IosMenuColors(
 @Composable
 fun iosMenuColors(): IosMenuColors {
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    return when {
+    val colors = when {
         MaterialTheme.colorScheme.background.luminance() >= 0.5f -> LightMenu
         plain -> PlainDarkMenu
         else -> DarkMenu
     }
+    val glass = if (plain) null else com.music.ochord.ui.theme.animatedMenuScheme()
+    return if (glass != null)
+        colors.copy(
+            fill = glass.surface.copy(alpha = colors.fill.alpha),
+            label = glass.onSurface,
+            secondaryLabel = glass.onSurfaceVariant,
+        ) else colors
 }
 
 /** The panel's silhouette: a large, continuously curved corner. */
@@ -162,7 +169,7 @@ enum class ChromeSurfaceMode {
 
 @Composable
 fun currentChromeSurfaceMode(): ChromeSurfaceMode {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value || AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     return when {
@@ -204,7 +211,7 @@ fun Modifier.iosMenuPanel(
     val backdropReady = backdrop != null && (backdrop !is SnapshotBackdrop || backdrop.hasStill)
     val backdropFrost = blurs && backdropReady && isGlassSupported()
     val hazeFrost = blurs && !backdropFrost && hazeState != null
-    val fill = fillOverride ?: if (backdropFrost || hazeFrost) {
+    val fill = if (mode == ChromeSurfaceMode.SOLID) (if (colors.dark) Color(0xFF1C1C1E) else Color.White) else fillOverride ?: if (backdropFrost || hazeFrost) {
         colors.fill.copy(alpha = menuOpacity.coerceIn(0f, 1f))
     } else {
         colors.fill
@@ -227,16 +234,7 @@ fun Modifier.iosMenuPanel(
     } else {
         shadowed.clip(IosMenuShape).background(fill)
     }
-    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
-    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
-    val rim = rimOverride ?: rimColorSetting.resolve(
-        isLight = !colors.dark,
-        alpha = (if (!colors.dark && rimColorSetting == com.music.ochord.data.settings.RimColor.WHITE) 0.55f else 0.45f) *
-            rimBrightness.coerceAtLeast(0.18f),
-    )
-    return surface
-        .clip(IosMenuShape)
-        .border(0.6.dp, rim, IosMenuShape)
+    return surface.clip(IosMenuShape)
 }
 
 /** The shadow the menu panel casts. */
@@ -266,7 +264,7 @@ fun Modifier.menuBackdropFrost(
         colorControls(saturation = if (liquidGlass) 1.6f else 1.8f)
         blur(MENU_BLUR.toPx() * MENU_BACKDROP_SCALE)
     },
-    highlight = if (liquidGlass) ({ Highlight.Default }) else null,
+    highlight = null,
     shadow = null,
     onDrawSurface = { drawRect(fill) },
     // Sampled small: the blur hides the upscale, and the effect then runs over
@@ -289,7 +287,7 @@ fun Modifier.deepFrostedGlass(
     backdrop: Backdrop? = null,
     fallbackColor: Color? = null,
 ): Modifier {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value || AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val base = if (isLight) Color.White else Color(0xFF1C1C1E)
     if (reduceDynamicBlur) {
         return clip(shape).background(fallbackColor ?: base)

@@ -78,10 +78,8 @@ fun TabletSidebar(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value || AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
-    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
-    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
     val motionLevel by AppMotion.level.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
@@ -109,10 +107,6 @@ fun TabletSidebar(
     }
 
     val shape = RoundedCornerShape(SIDEBAR_CORNER)
-    val rimColor = rimColorSetting.resolve(
-        isLight = isLight,
-        alpha = (if (isLight) 0.55f else 0.42f) * rimBrightness,
-    )
     val ink = if (isLight) Color.Black else Color.White
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -162,13 +156,7 @@ fun TabletSidebar(
                         )
                     },
                 )
-                .then(
-                    if (!useGlass && rimBrightness > 0.01f) {
-                        Modifier.border(0.75.dp, rimColor, shape)
-                    } else {
-                        Modifier
-                    },
-                )
+
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,

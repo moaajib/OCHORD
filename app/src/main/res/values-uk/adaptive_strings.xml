@@ -48,7 +48,7 @@
   <string name="ochord_pref_27">З Apple Music, Spotify, YouTube URL або файл CSV / TXT / M3U</string>
   <string name="ochord_pref_28">Виберіть закруглені, круглі, викручені, квадратні або капсульні художні роботи</string>
   <string name="ochord_pref_29">Постійно обертайте обложку на міні-плеєрі під час гри</string>
-  <string name="ochord_pref_30">Apple Music–стиль 3-зоновий міні-плеер, 700×60 dp дефолтовані панелі, бокова панель і опціональна верхня навигаційна таблетка</string>
+  <string name="ochord_pref_30">Apple Music–стиль 3-зоновий міні-плеер, 600×65 / 700×60 dp дефолтовані панелі, бокова панель і опціональна верхня навигаційна таблетка</string>
   <string name="ochord_pref_31">Переносить плавучу навигаційну таблетку в верхній центр і виключить анімовану навигаційу панель</string>
   <string name="ochord_pref_32">Покажіть керівні елементи Shuffle і Repeat в лівій зоні міні-плеєра таблетки</string>
   <string name="ochord_pref_33">Відкрити меню пісні головного гравця прямо з правої зони</string>

@@ -1,5 +1,6 @@
 package com.music.ochord.ui.components
 
+import androidx.compose.foundation.layout.imePadding
 import com.music.ochord.R
 import com.music.ochord.data.scrobbling.ResonanceManager
 
@@ -20,6 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.music.ochord.BuildConfig
+import com.music.ochord.data.scrobbling.LastFM
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -273,24 +278,62 @@ fun ResonanceLoginDialog(hazeState: HazeState, onClose: () -> Unit) {
 fun LastfmLoginAlert(
     hazeState: HazeState,
     waiting: Boolean,
+    starting: Boolean,
     error: String?,
     onSignIn: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val custom = BuildConfig.LASTFM_API_KEY.isBlank() || BuildConfig.LASTFM_SECRET.isBlank()
+    val saved = remember { AppSettings.lastfmEndpoint.value.ifBlank { LastFM.DEFAULT_API_ENDPOINT } }
+    var endpoint by remember { mutableStateOf(saved) }
+    val libre = endpoint == LastFM.LIBREFM_API_ENDPOINT
+    var key by remember(endpoint) { mutableStateOf(if (endpoint == saved) AppSettings.lastfmApiKey.value else "") }
+    var secret by remember(endpoint) { mutableStateOf(if (endpoint == saved) AppSettings.lastfmSecret.value else "") }
+    val ready = !starting && (waiting || !custom || (key.isNotBlank() && secret.isNotBlank()))
     AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 19.dp),
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+                .fillMaxWidth().padding(horizontal = 16.dp, vertical = 19.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = stringResource(R.string.lastfm_login),
+                text = if (libre) "Libre.fm login" else stringResource(R.string.lastfm_login),
                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
-            Text(
+            if (custom && !waiting) {
+                if (!libre) Text(
+                    "Last.fm requires Pro for API keys — use ListenBrainz or Pano Scrobbler for free",
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                AlertAction(
+                    label = if (libre) "Switch to Last.fm" else "Switch to Libre.fm",
+                    enabled = !starting,
+                    emphasised = false,
+                    onClick = { endpoint = if (libre) LastFM.DEFAULT_API_ENDPOINT else LastFM.LIBREFM_API_ENDPOINT },
+                )
+                PillTextField(
+                    value = key,
+                    onValueChange = { key = it },
+                    placeholder = "API Key",
+                    enabled = !starting,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                )
+                PillTextField(
+                    value = secret,
+                    onValueChange = { secret = it },
+                    placeholder = "Shared Secret",
+                    modifier = Modifier.padding(top = 8.dp),
+                    enabled = !starting,
+                    isPassword = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                )
+            }
+            if (error != null || waiting || !custom) Text(
                 text = error ?: stringResource(
                     if (waiting) R.string.lastfm_waiting_for_approval else R.string.lastfm_login_description,
                 ),
@@ -302,9 +345,21 @@ fun LastfmLoginAlert(
         }
         AlertRule()
         AlertAction(
-            label = stringResource(if (waiting) R.string.lastfm_open_again else R.string.lastfm_continue_in_browser),
+            label = when {
+                waiting -> stringResource(R.string.lastfm_open_again)
+                libre -> "Continue to Libre.fm"
+                else -> stringResource(R.string.lastfm_continue_in_browser)
+            },
             emphasised = true,
-            onClick = onSignIn,
+            enabled = ready,
+            onClick = {
+                if (custom && !waiting) {
+                    AppSettings.setLastfmApiKey(key.trim())
+                    AppSettings.setLastfmSecret(secret.trim())
+                    AppSettings.setLastfmEndpoint(endpoint)
+                }
+                onSignIn()
+            },
         )
         AlertRule()
         AlertAction(
@@ -315,78 +370,6 @@ fun LastfmLoginAlert(
     }
 }
 
-/**
- * Manual token entry, for when the in-app login can't run — a WebView an OEM
- * has broken, or a token lifted from a desktop client.
- *
- * [error] carries back what the verification attempt said, because a token that
- * was mistyped or has expired is indistinguishable from one that works until
- * Discord is asked about it.
- */
-@OptIn(ExperimentalHazeMaterialsApi::class)
-@Composable
-fun DiscordTokenAlert(
-    hazeState: HazeState,
-    tokenInput: String,
-    onTokenInputChange: (String) -> Unit,
-    error: String?,
-    loading: Boolean,
-    onSave: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertScaffold(hazeState = hazeState, onDismiss = onDismiss) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 19.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(R.string.discord_token),
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, fontWeight = FontWeight.W600),
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                text = error ?: stringResource(R.string.discord_token_description),
-                modifier = Modifier.padding(top = 4.dp, bottom = 14.dp),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 17.sp),
-                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-            PillTextField(
-                value = tokenInput,
-                onValueChange = onTokenInputChange,
-                placeholder = stringResource(R.string.token),
-                enabled = !loading,
-                isPassword = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (tokenInput.isNotBlank()) onSave() }),
-            )
-        }
-        AlertRule()
-        AlertAction(
-            label = if (loading) stringResource(R.string.checking) else stringResource(R.string.save),
-            emphasised = true,
-            onClick = onSave,
-            enabled = !loading && tokenInput.isNotBlank(),
-        )
-        AlertRule()
-        AlertAction(
-            label = stringResource(R.string.cancel),
-            emphasised = false,
-            onClick = onDismiss,
-            enabled = !loading,
-        )
-    }
-}
-
-/**
- * One free-text presence field — an activity name, a button label.
- *
- * [message] is where the caller explains the field, including which `{...}`
- * variables it accepts, since that is the only place a user would find out.
- */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun TextValueAlert(
@@ -1034,12 +1017,13 @@ internal fun AlertScaffold(
      * surface the reduced-blur setting uses; see [InfoAlert]'s `inOwnWindow`.
      */
     frosted: Boolean = true,
+    playlist: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
     val motionLevel by AppMotion.level.collectAsStateWithLifecycle()
-    val shape = RoundedCornerShape(ALERT_CORNER)
+    val shape = RoundedCornerShape(if (playlist) 28.dp else ALERT_CORNER)
     val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
     val enterScale = remember { androidx.compose.animation.core.Animatable(0.92f) }
     val enterAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
@@ -1064,7 +1048,8 @@ internal fun AlertScaffold(
     ) {
         Column(
             modifier = Modifier
-                .width(ALERT_WIDTH)
+                .then(if (playlist) Modifier.imePadding().padding(horizontal = 18.dp, vertical = 20.dp) else Modifier)
+                .width(if (playlist) 380.dp else ALERT_WIDTH)
                 .graphicsLayer {
                     scaleX = enterScale.value
                     scaleY = enterScale.value

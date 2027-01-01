@@ -9,6 +9,33 @@ import java.lang.reflect.Proxy
 
 class CrossfadeListenToTest {
 
+    @Test
+    fun consecutiveFadesFollowTheIncomingDeck() {
+        val (first, firstListeners) = fakePlayer()
+        val (second, secondListeners) = fakePlayer()
+        var current = first
+        var spare = second
+        val controller = CrossfadeController(
+            scope = TestScope(),
+            active = { current },
+            standby = { spare },
+            onHandoff = { handoff ->
+                org.junit.Assert.assertSame(current, handoff.outgoing)
+                org.junit.Assert.assertSame(spare, handoff.incoming)
+                current = handoff.incoming
+                spare = handoff.outgoing
+            },
+        )
+        controller.listenTo(first)
+        repeat(6) {
+            val next = spare
+            controller.handoffTo(next)
+            org.junit.Assert.assertSame(next, current)
+            assertEquals(if (current === first) 1 else 0, firstListeners.size)
+            assertEquals(if (current === second) 1 else 0, secondListeners.size)
+        }
+    }
+
     private fun fakePlayer(): Pair<ExoPlayer, MutableList<Player.Listener>> {
         val listeners = mutableListOf<Player.Listener>()
         val player = Proxy.newProxyInstance(
@@ -38,7 +65,7 @@ class CrossfadeListenToTest {
             scope = TestScope(),
             active = { outgoing },
             standby = { incoming },
-            onHandoff = { _, _ -> },
+            onHandoff = {},
         )
 
         controller.listenTo(outgoing)
@@ -57,7 +84,7 @@ class CrossfadeListenToTest {
             scope = TestScope(),
             active = { player },
             standby = { player },
-            onHandoff = { _, _ -> },
+            onHandoff = {},
         )
         controller.listenTo(player)
         controller.listenTo(player)

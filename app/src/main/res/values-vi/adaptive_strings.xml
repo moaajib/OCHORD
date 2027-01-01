@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Từ Apple Music, Spotify, URL YouTube hoặc tệp CSV / TXT / M3U</string>
     <string name="ochord_pref_28">Chọn bìa bo góc, tròn, vuông bo tròn, vuông hoặc hình viên thuốc</string>
     <string name="ochord_pref_29">Xoay liên tục ảnh bìa trình phát thu nhỏ khi phát nhạc</string>
-    <string name="ochord_pref_30">Trình phát thu nhỏ ba vùng kiểu Apple Music, thanh mặc định 700×60 dp, thanh bên và tùy chọn điều hướng trên cùng</string>
+    <string name="ochord_pref_30">Trình phát thu nhỏ ba vùng kiểu Apple Music, thanh mặc định 600×65 / 700×60 dp, thanh bên và tùy chọn điều hướng trên cùng</string>
     <string name="ochord_pref_31">Đưa thanh điều hướng nổi lên giữa phía trên và tắt hoạt ảnh thanh điều hướng</string>
     <string name="ochord_pref_32">Hiện nút trộn và lặp ở bên trái trình phát thu nhỏ trên máy tính bảng</string>
     <string name="ochord_pref_33">Mở thẳng menu bài hát của trình phát chính từ bên phải</string>

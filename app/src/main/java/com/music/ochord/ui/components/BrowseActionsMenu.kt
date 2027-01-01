@@ -109,6 +109,7 @@ fun BrowseActionsMenu(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     modifier: Modifier = Modifier,
+    wordmarkRows: (@Composable () -> Unit)? = null,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     /** Saves a public/community playlist to the user's Library & YouTube Music account. */
@@ -185,6 +186,7 @@ fun BrowseActionsMenu(
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
+            wordmarkRows?.invoke()
             if (!target.fromCard) {
                 onAddToPlaylists?.let {
                     ActionRow(

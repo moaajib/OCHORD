@@ -10,6 +10,15 @@ import org.junit.Test
 
 class UpdateAssetSelectionTest {
 
+    @Test fun universal22WorksOnAllSupportedAbis() {
+        val only = Json.parseToJsonElement(
+            """{"assets":[{"name":"OCHORD-v2.2.apk","browser_download_url":"https://x/universal","state":"uploaded","size":100}]}"""
+        ).jsonObject
+        for (abi in listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")) {
+            assertEquals("OCHORD-v2.2.apk", AppUpdateChecker.selectUpdateApk(only, listOf(abi), "OCHORD-")?.name)
+        }
+    }
+
     private val release = Json.parseToJsonElement(
         """
         {"assets":[

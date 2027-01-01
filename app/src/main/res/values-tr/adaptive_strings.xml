@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Apple Music, Spotify, YouTube bağlantısı veya CSV / TXT / M3U dosyasından</string>
     <string name="ochord_pref_28">Yuvarlatılmış, daire, yuvarlak kare, kare veya kapsül biçimli kapak seç</string>
     <string name="ochord_pref_29">Çalarken mini oynatıcının kapağını sürekli döndür</string>
-    <string name="ochord_pref_30">Apple Music tarzı üç bölgeli mini oynatıcı, varsayılan 700×60 dp çubuklar, kenar çubuğu ve isteğe bağlı üst gezinme</string>
+    <string name="ochord_pref_30">Apple Music tarzı üç bölgeli mini oynatıcı, varsayılan 600×65 / 700×60 dp çubuklar, kenar çubuğu ve isteğe bağlı üst gezinme</string>
     <string name="ochord_pref_31">Yüzen gezinme çubuğunu üst ortaya taşı ve gezinme animasyonunu kapat</string>
     <string name="ochord_pref_32">Tablet mini oynatıcısının solunda karıştırma ve tekrar düğmelerini göster</string>
     <string name="ochord_pref_33">Sağ bölgeden ana oynatıcının şarkı menüsünü doğrudan aç</string>

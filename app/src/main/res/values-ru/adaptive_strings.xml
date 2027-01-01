@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Из Apple Music, Spotify, по ссылке YouTube или из файла CSV / TXT / M3U</string>
     <string name="ochord_pref_28">Обложки со скруглением, круглые, сглаженные квадраты, квадраты или капсулы</string>
     <string name="ochord_pref_29">Непрерывно вращать обложку мини-плеера при воспроизведении</string>
-    <string name="ochord_pref_30">Мини-плеер в стиле Apple Music с тремя зонами, панели 700×60 dp, боковая панель и верхняя навигация по желанию</string>
+    <string name="ochord_pref_30">Мини-плеер в стиле Apple Music с тремя зонами, панели 600×65 / 700×60 dp, боковая панель и верхняя навигация по желанию</string>
     <string name="ochord_pref_31">Перенести плавающую панель вверх по центру и отключить анимацию навигации</string>
     <string name="ochord_pref_32">Показывать перемешивание и повтор слева в мини-плеере планшета</string>
     <string name="ochord_pref_33">Открывать меню песни основного плеера прямо из правой зоны</string>

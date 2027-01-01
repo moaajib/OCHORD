@@ -6,12 +6,7 @@ import android.content.SharedPreferences
 /**
  * Encrypted-at-rest storage for credentials.
  *
- * Two live here: the YouTube Music session cookie, and — if the user turns on
- * the Discord integration — that account's own bearer token. Neither is a
- * password: the Google one is typed into accounts.google.com inside a WebView,
- * and the Discord one is read out of a completed login session. But both grant
- * full access to their account, so they don't go in the plain prefs the
- * scrobbler tokens use.
+ * Discord refresh grants are persisted only when encryption is available.
  *
  * A restored file whose keyset this device can't unwrap is recreated, and a
  * Keystore that can't be used at all degrades to plain prefs rather than
@@ -112,10 +107,16 @@ class AuthStore(context: Context) {
     val isSignedIn: Boolean
         get() = activeSession?.cookie?.let { hasApiSid(it) } == true
 
-    /** The Discord account's bearer token. See DiscordRPC for why a user token. */
-    var discordToken: String?
-        get() = prefs.getString(KEY_DISCORD_TOKEN, null)
-        set(value) = prefs.edit().putString(KEY_DISCORD_TOKEN, value).apply()
+    fun removeLegacyDiscord() {
+        prefs.edit().remove(KEY_DISCORD_TOKEN).apply()
+    }
+
+    var discordGrant: String?
+        get() = prefs.getString("discord_sdk_grant", null)
+        set(value) {
+            if (value == null || prefs is androidx.security.crypto.EncryptedSharedPreferences)
+                prefs.edit().putString("discord_sdk_grant", value).apply()
+        }
 
     /**
      * A credential that belongs to a setting: a scrobbler session key, the

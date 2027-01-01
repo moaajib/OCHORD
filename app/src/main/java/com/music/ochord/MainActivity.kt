@@ -146,7 +146,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.music.ochord.auth.DiscordLoginScreen
 import com.music.ochord.auth.SpotifyLoginScreen
 import com.music.ochord.auth.WebSessionMode
 import com.music.ochord.auth.YtMusicLoginScreen
@@ -189,7 +188,6 @@ import com.music.ochord.data.settings.AppSettings
 import com.music.ochord.data.settings.BitPerfectMode
 import com.music.ochord.ui.AddonBlockedAlert
 import com.music.ochord.data.settings.LibrarySort
-import com.music.ochord.data.settings.KeepScreenOnMode
 import com.music.ochord.data.settings.ThemeMode
 import com.music.ochord.ui.components.AccountProfileSelector
 import com.music.ochord.ui.components.DacVolumeHud
@@ -228,7 +226,6 @@ import com.music.ochord.ui.screens.libraryLinks
 import com.music.ochord.ui.screens.downloadedLibraryLinks
 import com.music.ochord.ui.screens.PlaylistsListPage
 import com.music.ochord.ui.screens.rememberIsOnline
-import com.music.ochord.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.music.ochord.ui.screens.ListenTogetherScreen
 import com.music.ochord.ui.screens.PartyServerEditor
 import com.music.ochord.ui.components.GlobalProxyEditorAlert
@@ -479,6 +476,7 @@ internal fun <T> loadedWhole(songs: List<T>, continuation: String?): List<T> =
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.music.ochord.data.discord.SocialSdk.attach(this)
         val launchDark = when (AppSettings.themeMode.value) {
             ThemeMode.SYSTEM -> resources.configuration.uiMode and 48 == 32
             ThemeMode.LIGHT -> false
@@ -505,7 +503,6 @@ class MainActivity : AppCompatActivity() {
         MusicLink.consume(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
-            val keepScreenOnMode by AppSettings.keepScreenOnMode.collectAsStateWithLifecycle()
             val dynamicColorAccent by AppSettings.dynamicColorAccent.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
@@ -538,19 +535,6 @@ class MainActivity : AppCompatActivity() {
                     },
                 )
             }
-            DisposableEffect(composeView, keepScreenOnMode) {
-                val alwaysOn = keepScreenOnMode == KeepScreenOnMode.ALWAYS
-                if (alwaysOn) {
-                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } else {
-                    window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
-                onDispose {
-                    if (alwaysOn) {
-                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    }
-                }
-            }
             val darkTheme = when (theme) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
@@ -580,14 +564,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 val appBackdrop = rememberLayerBackdrop(onDraw = paintBackdrop)
-                val finish = com.music.ochord.ui.components.rememberGlassFinish(liquidGlassEnabled)
+                val finish = com.music.ochord.ui.components.rememberControlFinish()
                 val printArtworkTitles by AppSettings.printArtworkTitles.collectAsStateWithLifecycle()
                 CompositionLocalProvider(
                     com.music.ochord.ui.components.LocalPrintArtworkTitles provides printArtworkTitles,
                     com.music.ochord.ui.components.LocalCoverHasTitle provides { com.music.ochord.ui.components.legacyCoverHasTitle(it) },
-                    com.music.ochord.ui.components.LocalControlGlass provides finish.control,
+                    com.music.ochord.ui.components.LocalControlGlass provides finish,
                     LocalOverscrollFactory provides com.music.ochord.ui.utils.rememberIosOverscrollFactory(),
-                    LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                    LocalLiquidGlassEnabled provides (liquidGlassEnabled && !AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value),
                     com.music.ochord.ui.player.LocalPlayerPanel provides { radius, fill ->
                         com.music.ochord.ui.components.panelGlass(androidx.compose.foundation.shape.RoundedCornerShape(radius), fill)
                     },
@@ -605,13 +589,19 @@ class MainActivity : AppCompatActivity() {
                 // A measured constraint cannot be stale — it is the very width
                 // the split is about to be laid out in.
                 BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val originalScheme = MaterialTheme.colorScheme
+                    var glassPalette by remember { mutableStateOf<com.music.ochord.ui.theme.ArtworkPalette?>(null) }
+                    com.music.ochord.ui.theme.PageGlass(glassPalette) {
                     OchordApp(
                         darkTheme = darkTheme,
+                        originalScheme = originalScheme,
+                        onGlassChange = { glassPalette = it },
                         windowWidth = maxWidth,
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                         onDynamicAccentChange = { dynamicSongAccent = it },
                     )
+                    }
                 }
                 }
             }
@@ -746,6 +736,8 @@ private enum class TopBarPopupMenu {
 @Composable
 private fun OchordApp(
     darkTheme: Boolean,
+    originalScheme: androidx.compose.material3.ColorScheme,
+    onGlassChange: (com.music.ochord.ui.theme.ArtworkPalette?) -> Unit,
     /** The width of the window this is laid out in — see the call site. */
     windowWidth: Dp,
     /**
@@ -919,12 +911,6 @@ private fun OchordApp(
     var showResonanceLogin by remember { mutableStateOf(false) }
     var showWebDavEditor by remember { mutableStateOf(false) }
     var showSmbEditor by remember { mutableStateOf(false) }
-    // Discord Rich Presence: its own page under Account & integrations (a
-    // route), its own full-screen sign-in, and one slot for whichever of its
-    // alerts is open. The alerts live out here rather than on the page because
-    // their scrim has to cover the tab bar and mini player, which are drawn
-    // after it.
-    var showDiscordLogin by remember { mutableStateOf(false) }
     var showSpotifyLogin by remember { mutableStateOf(false) }
     var discordDialog by remember { mutableStateOf<DiscordDialog?>(null) }
     var songActions by remember { mutableStateOf<Song?>(null) }
@@ -1107,7 +1093,6 @@ private fun OchordApp(
 
     val homeState by viewModel.home.collectAsStateWithLifecycle()
     val hideRecents by AppSettings.hideRecents.collectAsStateWithLifecycle()
-    val showCollections by AppSettings.showCollections.collectAsStateWithLifecycle()
     val showDailyMix by AppSettings.showDailyMix.collectAsStateWithLifecycle()
     val hideHomeVideos by AppSettings.hideHomeVideos.collectAsStateWithLifecycle()
     val hideTopPicks by AppSettings.hideTopPicks.collectAsStateWithLifecycle()
@@ -1179,6 +1164,12 @@ private fun OchordApp(
     val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
     val addonCeiling = collectAddonCeiling()
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
+    val guestPrefs = remember(context) { context.getSharedPreferences("guest_library", 0) }
+    var guestRecords by remember(guestPrefs) {
+        mutableStateOf(GuestRelease.decode(guestPrefs.getString("releases", null)))
+    }
+    val guestEntries = if (signedIn) emptyList() else guestRecords
+    val guestCards = remember(guestEntries) { guestEntries.map { it.card() } }
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1426,7 +1417,7 @@ private fun OchordApp(
         // An album or artist out of one of those folders goes stale with it.
         val folder = LocalGroups.folderOf(open) ?: open
         if (openPage.songs !is UiState.Loading &&
-            (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
+            (folder == "local:downloads" || Downloads.recordIdOf(open) != null ||
                 (open.startsWith("local:playlist:") &&
                     com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(open) != null))
         ) {
@@ -1528,13 +1519,16 @@ private fun OchordApp(
             owned = owned,
             onShelf = if (playlist) cleanId in remoteShelfIds else id in albumShelfIds,
             pageSaved = detailStack.lastOrNull { it.browseId == id }?.library?.saved == true,
-            latestSaved = releaseLibrary[id]?.saved,
+            latestSaved = if (signedIn) releaseLibrary[id]?.saved else guestEntries.any { it.matches(id) },
         )
     }
 
-    fun changeLibrary(id: String, type: BrowseType, save: Boolean) {
+    fun changeLibrary(id: String, type: BrowseType, save: Boolean, title: String, subtitle: String, thumbnail: String?) {
         if (!signedIn) {
-            webSession = WebSessionMode.SIGN_IN
+            val entry = GuestRelease(id, title, subtitle, thumbnail, type == BrowseType.PLAYLIST)
+            guestRecords = entry.update(guestRecords, save)
+            guestPrefs.edit().putString("releases", GuestRelease.encode(guestRecords)).apply()
+            showQueueNotice(if (save) "Added to Library" else "Removed from Library")
             return
         }
         viewModel.setReleaseSaved(id, type, save) { result ->
@@ -2635,6 +2629,9 @@ private fun OchordApp(
      * permission arrives as forty loose tracks.
      */
     var downloadPendingFrom by remember { mutableStateOf<DownloadTarget?>(null) }
+    var wordmarkMenu by remember(detail?.browseId) { mutableStateOf<String?>(null) }
+    val wordmarkAction = com.music.ochord.ui.screens.rememberWordmarkAction()
+    val wordmarksEnabled = com.music.ochord.ui.theme.TitleStudio.state.marks
     val notifyPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { /* Refusing costs the progress notification, not the download. */ }
@@ -2690,6 +2687,10 @@ private fun OchordApp(
                 navigator.push(AppRoute.Spotify)
                 return@let
             }
+            if (id == "downloaded:songs") {
+                viewModel.openDetail(browseId = "local:downloads", title = item.title, subtitle = item.subtitle, thumbnailUrl = item.thumbnailUrl)
+                return@let
+            }
             if (id == "local:downloads") {
                 navigator.push(AppRoute.DownloadedLibrary)
                 return@let
@@ -2720,7 +2721,7 @@ private fun OchordApp(
                                     thumbnailUrl = PlaylistCovers.urlFor(it.browseId) ?: it.thumbnailUrl,
                                 )
                             }
-                        val merged = (localPlaylistItems + remote).distinctBy {
+                        val merged = (localPlaylistItems + guestEntries.filter { it.playlist }.map { it.card() } + remote).distinctBy {
                             (it.browseId ?: it.title).removePrefix("VL")
                         }
                         HomeShelf(title = YtMusicRepository.PLAYLISTS_SHELF, items = merged)
@@ -2767,7 +2768,8 @@ private fun OchordApp(
                         HomeShelf(title = uiResources.getString(R.string.albums), items = items)
                     }
                     else -> {
-                        shelves.firstOrNull { it.title == "Albums" }
+                        if (!signedIn) HomeShelf(title = uiResources.getString(R.string.albums), items = guestEntries.filterNot { it.playlist }.map { it.card() })
+                        else shelves.firstOrNull { it.title == "Albums" }
                             ?: HomeShelf(title = uiResources.getString(R.string.albums), items = emptyList())
                     }
                 }
@@ -2927,16 +2929,6 @@ private fun OchordApp(
             }
         }
     }
-    val removedFromCacheMessage = stringResource(R.string.removed_from_cache)
-    // Takes tracks out of the song cache — the folder's selection, or one
-    // song's menu. The open folder re-reads itself off [AudioCache.contentsChanged].
-    val removeFromCache: (List<Song>) -> Unit = { songs ->
-        scope.launch {
-            val removed = songs.sumOf { AudioCache.remove(it.videoId) }
-            if (removed > 0) showQueueNotice(removedFromCacheMessage)
-        }
-    }
-
     val performQueueBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { songs, action ->
         try {
             when (action) {
@@ -2999,25 +2991,42 @@ private fun OchordApp(
         topDetail?.takeIf { it.type == BrowseType.ARTIST }
             ?.let { AppleArtistArtRepository.cached(it.browseId) }
     }
+    val glassMode by AppSettings.adaptiveGlassMode.collectAsStateWithLifecycle()
+    val favourites = com.music.ochord.ui.components.isFavouriteSongsId(topDetail?.browseId)
+    val favouriteFirst = remember(glassMode.enabled, favourites, topDetail?.songs, songSort) {
+        if (glassMode.enabled && favourites) (topDetail?.songs as? UiState.Success)?.data
+            ?.sortedForDetail(songSort)?.firstOrNull() else null
+    }
+    val pageArt = when {
+        !glassMode.enabled -> null
+        favourites -> com.music.ochord.ui.components.rememberRemoteArtworkUrl(favouriteFirst)
+        else -> detailApple?.heroUrl ?: topDetail?.thumbnailUrl
+    }
     val detailPalette = rememberArtworkPalette(
-        imageUrl = detailApple?.heroUrl ?: topDetail?.thumbnailUrl,
-        keyColors = detailApple?.stillKeyColors,
-        album = topDetail?.type == BrowseType.ALBUM,
+        scheme = originalScheme,
+        dark = darkTheme,
+        imageUrl = pageArt,
+        keyColors = detailApple?.stillKeyColors?.takeIf { glassMode.enabled },
+        album = glassMode.artworkBrightness, animate = false,
     )
-    val visibleAlbum = detail?.takeIf { it.type == BrowseType.ALBUM }
+    val pageGlass = detailPalette.takeIf {
+        !isLocalDetail && !onboardingVisible &&
+            detail?.type in setOf(BrowseType.ALBUM, BrowseType.ARTIST, BrowseType.PLAYLIST) &&
+            !pageArt.isNullOrBlank()
+    }
+    val visibleAlbum = detail?.takeIf { it.type == BrowseType.ALBUM && glassMode.artworkBrightness }
     val topLuminance = com.music.ochord.ui.theme.rememberArtworkTopBandLuminance(visibleAlbum?.thumbnailUrl)
     val albumLight = if (visibleAlbum == null) null else if (!detailScrolled && topLuminance != null) {
         topLuminance > .179f
     } else detailPalette.onBackground == Color.Black
     val regularBars = !showNowPlaying && !onboardingVisible
     SystemBarIcons(
-        dark = regularBars && !darkTheme,
-        darkStatus = regularBars && (albumLight ?: !darkTheme),
+        dark = regularBars && (pageGlass?.let { it.onBackground == Color.Black } ?: !darkTheme),
+        darkStatus = regularBars && (albumLight ?: pageGlass?.let { it.onBackground == Color.Black } ?: !darkTheme),
     )
     val navIndex = navigationIndex(visibleTabIds, selectedTab, route != null && AppRoute.Settings in navigator)
-    val dynamicColorAccentOn by AppSettings.dynamicColorAccent.collectAsStateWithLifecycle()
-    val playingAccentUrl = player.song?.thumbnailUrl?.takeIf { dynamicColorAccentOn }
-    val trackAccent = com.music.ochord.ui.theme.rememberTrackAccent(playingAccentUrl)
+    val playingAccentUrl = player.song?.thumbnailUrl
+    val trackAccent = com.music.ochord.ui.theme.rememberTrackAccent(playingAccentUrl, darkTheme)
     LaunchedEffect(playingAccentUrl, trackAccent) {
         // Avoid flashing the default accent on quick decodes. Fall back when offline.
         if (playingAccentUrl != null && trackAccent == null) kotlinx.coroutines.delay(350)
@@ -3136,8 +3145,6 @@ private fun OchordApp(
             savedMotion = com.music.ochord.ui.screens.localMotion(displayedSong),
             queueDownloads = true,
             design = com.music.ochord.ui.screens.playerDesign(),
-            saver = if (appForeground && !powerSaving && ArtPreferences.enabled(ArtOption.Saver))
-                { art -> com.music.ochord.ui.screens.screenSaver(displayedSong, art) } else null,
             depthMotion = motionAllowed && !powerSaving && appForeground,
             playedBy = playedBy,
             accountName = account?.name,
@@ -3449,6 +3456,17 @@ private fun OchordApp(
         if (!navigator.pop() && !viewModel.closeMoodGenre()) selectedTab = TAB_HOME
     }
 
+    // A player sheet overlays this page. Opening or dragging it must not
+    // discard the page palette. Coalesce short-lived navigation placeholders.
+    LaunchedEffect(glassMode, detail?.browseId, pageGlass) {
+        if (glassMode.enabled && detail != null && (pageGlass == null ||
+                (pageGlass.background == originalScheme.background &&
+                    pageGlass.elevated == originalScheme.surfaceVariant))) {
+            kotlinx.coroutines.delay(220)
+        }
+        onGlassChange(pageGlass?.takeIf { glassMode.enabled &&
+            (it.background != originalScheme.background || it.elevated != originalScheme.surfaceVariant) })
+    }
     Box(
         Modifier
             .fillMaxSize()
@@ -3702,7 +3720,7 @@ private fun OchordApp(
                                     song = player.song,
                                     positionMs = player.position.positionMs,
                                     durationMs = player.durationMs,
-                                    onOpenLogin = { showDiscordLogin = true },
+                                    onOpenLogin = { com.music.ochord.data.discord.SocialSdk.connect(false) },
                                     onOpenDialog = { discordDialog = it },
                                     contentPadding = listPadding,
                                 )
@@ -3827,7 +3845,6 @@ private fun OchordApp(
                                 // picked there opens as a page of its own — see LocalGroups.
                                 val folder = if (page.browseId.isDeviceFolder()) {
                                     val isDownloads = page.browseId == "local:downloads"
-                                    val isCache = page.browseId == CACHE_FOLDER_BROWSE_ID
                                     // The whole device: the one folder that is an offline
                                     // player in its own right, with playlists of its own
                                     // and the directories the files are kept in.
@@ -3847,7 +3864,7 @@ private fun OchordApp(
                                         sort = folderSortOf(page.browseId),
                                         viewType = folderViewTypeOf(page.browseId),
                                         collections = downloadCollections,
-                                        selectable = isDownloads || isCache,
+                                        selectable = isDownloads,
                                         onOpenGroup = viewModel::openLocalGroup,
                                         onGroupLongPress = { group ->
                                             openBrowseMenu(
@@ -3878,8 +3895,6 @@ private fun OchordApp(
                                         } else {
                                             null
                                         },
-                                        onDownload = if (isCache) ({ selected -> startDownload(selected, null) }) else null,
-                                        onRemoveFromCache = if (isCache) removeFromCache else null,
                                         tabs = if (isDevice) LocalFolderTab.DEVICE else LocalFolderTab.BASIC,
                                         playlists = if (isDevice) offlinePlaylistGroups else emptyList(),
                                         onCreatePlaylist = if (isDevice) ({ creatingOfflinePlaylist = true }) else null,
@@ -3978,7 +3993,7 @@ private fun OchordApp(
                                     withTitle
                                 }
                                 val actions = actionsFor(page.browseId, page.type)
-                                val canDownloadPage = actions.primary == ReleaseAction.DOWNLOAD
+                                val canDownloadPage = actions.download
                                 val likedIdsSet = remember(likeStatuses) {
                                     likeStatuses.filterValues { it == LikeStatus.LIKE }.keys
                                 }
@@ -4007,6 +4022,7 @@ private fun OchordApp(
                                 }
                                 DetailScreen(
                                     page = displayPage,
+                                    sharedPalette = detailPalette.takeIf { displayPage.browseId == detail?.browseId && !isLocalDetail },
                                     currentSong = player.song,
                                     isPlaying = player.isPlaying,
                                     onTogglePlayback = togglePlayPause,
@@ -4160,7 +4176,7 @@ private fun OchordApp(
                                     },
                                     refreshingSuggested = page.browseId in refreshingSuggestedIds,
                                     onAddToLibrary = if (actions.primary == ReleaseAction.ADD) {
-                                        { changeLibrary(page.browseId, page.type, true) }
+                                        { changeLibrary(page.browseId, page.type, true, page.title, page.subtitle, page.thumbnailUrl) }
                                     } else null,
                                     // Same rule for the artist page's subscribe circle:
                                     // a channel subscription is the account's, so a
@@ -4605,32 +4621,6 @@ private fun OchordApp(
                                         pinnedAlbumFallbacks = pinnedAlbumFallbacks(),
                                         listState = libraryListState,
                                         onShelfItemClick = onLibraryItemClick,
-                                        tools = if (!showCollections) null else { items ->
-                                            val data = (libraryState as? UiState.Success)?.data
-                                            val offline = remember(offlinePlaylists) {
-                                                offlinePlaylists.filterNot { it.isLiked }.map {
-                                                    ShelfItem(it.title, "On this device", it.songs.firstOrNull()?.thumbnailUrl, null, it.browseId)
-                                                }
-                                            }
-                                            com.music.ochord.ui.components.PersonalLibrary(
-                                                account = "sets:" + activeAccountId + ":" + activeProfileId,
-                                                playlists = remember(items, offline) { (items + offline).distinctBy { it.browseId } },
-                                                liked = remember(offlinePlaylists, data) {
-                                                    data?.likedSongs.orEmpty() + offlinePlaylists.firstOrNull { it.isLiked }?.songs.orEmpty()
-                                                },
-                                                history = (historyState as? UiState.Success)?.data.orEmpty(),
-                                                library = data?.librarySongs.orEmpty(), player = player,
-                                                onOpen = onLibraryItemClick,
-                                                onPlay = { tracks, index, resume ->
-                                                    if (resume == null) playFrom(tracks, index, QueueSource("Smart playlist", PlaybackSourceType.BROWSE))
-                                                    else if (!refusedByHost() && !ListenTogether.state.value.inParty) {
-                                                        playRequestGeneration++
-                                                        activeRadioSeed = null
-                                                        scope.launch { controller?.installSongs(tracks, index, resume) }
-                                                    } else showHostOnlyNotice()
-                                                },
-                                            )
-                                        },
                                         // Every shelf here has a menu behind it now — the account's
                                         // own playlists get rename and delete on top of what a saved
                                         // album or a Liked Music card gets. Holding an artist still
@@ -4651,7 +4641,7 @@ private fun OchordApp(
                                         isOffline = !isOnline,
                                         downloadedPlaylistIds = downloadedPlaylistIds,
                                         offlineFallbackPlaylists = offlineFallbackPlaylists,
-                                        localPlaylists = localPlaylistItems,
+                                        localPlaylists = localPlaylistItems + guestCards,
                                         viewType = libraryMainViewType,
                                     )
                                 }
@@ -4696,7 +4686,7 @@ private fun OchordApp(
                             detail.type == BrowseType.PLAYLIST ||
                             detail.type == BrowseType.ARTIST) &&
                         !isLocalDetail
-                    val chromePageColor = if (isDetailVisible && detail.type != BrowseType.PLAYLIST) {
+                    val chromePageColor = if (isDetailVisible) {
                         detailPalette.background
                     } else {
                         MaterialTheme.colorScheme.background
@@ -4756,12 +4746,18 @@ private fun OchordApp(
                     }
 
                     val barScheme = MaterialTheme.colorScheme
+                    // The page scheme is already animated. Only the album's
+                    // independent top-band contrast needs a local transition.
                     val albumChrome = if (albumLight == null) barScheme else {
-                        val ink = if (albumLight) Color.Black else Color.White
-                        barScheme.copy(
-                            surface = if (albumLight) Color(0xFFF6F6F6) else Color(0xFF191919),
-                            onSurface = ink, onBackground = ink,
+                        val face = androidx.compose.animation.animateColorAsState(
+                            if (albumLight) Color(0xFFF6F6F6) else Color(0xFF191919),
+                            androidx.compose.animation.core.tween(220), label = "Toolbar glass"
                         )
+                        val ink = androidx.compose.animation.animateColorAsState(
+                            if (albumLight) Color.Black else Color.White,
+                            androidx.compose.animation.core.tween(220), label = "Toolbar ink"
+                        )
+                        barScheme.copy(surface = face.value, onSurface = ink.value, onBackground = ink.value)
                     }
                     MaterialTheme(colorScheme = albumChrome) {
                     FrostedTopBar(
@@ -4950,7 +4946,7 @@ private fun OchordApp(
                                     val dlActive by Downloads.active.collectAsStateWithLifecycle()
                                     val dlBusy = dlSession.busy || dlActive.values.any { it !is com.music.ochord.download.DownloadState.Failed }
                                     if (dlBusy) {
-                                        val queueAccent = com.music.ochord.ui.theme.LocalAccentColor.current
+                                        val queueAccent = trackAccent ?: com.music.ochord.ui.theme.LocalAccentColor.current
                                         Box {
                                             TopBarCircleActionButton(
                                                 onClick = { showDownloadingSheet = true },
@@ -5267,6 +5263,17 @@ private fun OchordApp(
                                             contentDescription = stringResource(R.string.share),
                                             tint = MaterialTheme.colorScheme.onSurface,
                                         )
+                                    }
+                                }
+                                if (wordmarksEnabled && detail != null && !isLocalDetail && detailActiveShelf == null &&
+                                    (detail.type == BrowseType.ARTIST || (detail.type == BrowseType.ALBUM &&
+                                        (detail.songs as? UiState.Success)?.data.isNullOrEmpty()))) {
+                                    val markKey = (if (detail.type == BrowseType.ARTIST) "artist:" else "album:") + detail.browseId
+                                    var bounds by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+                                    IconButton(onClick = { topBarMenuAnchor = bounds; wordmarkMenu = markKey },
+                                        modifier = Modifier.onGloballyPositioned { bounds = it.boundsInWindow() }) {
+                                        Icon(Icons.Rounded.MoreHoriz, stringResource(R.string.more),
+                                            tint = MaterialTheme.colorScheme.onSurface)
                                     }
                                 }
                                 // Not on a release page, Library root, Playlists page, or Downloaded mirror.
@@ -5658,15 +5665,6 @@ private fun OchordApp(
             // carries the per-entry id a removal is expressed in.
             val editable = viewModel.editablePlaylist(detail?.browseId)
                 ?.takeIf { !fromPlayer && song.setVideoId != null }
-            // Asked of the cache's index off the main thread as the menu opens,
-            // so "Remove from cache" is only offered for a track it holds.
-            // Re-asked when the cache changes, which is what drops the row
-            // once the track has gone.
-            val cacheVersion by AudioCache.contentsChanged.collectAsStateWithLifecycle()
-            val inCache by produceState(false, song.videoId, cacheVersion) {
-                value = song.localUri == null &&
-                    withContext(Dispatchers.IO) { AudioCache.holds(song.videoId) }
-            }
             val activePlaylistPage = detail?.takeIf {
                 route == null && detailActiveShelf == null && it.type == BrowseType.PLAYLIST &&
                     !fromPlayer && !fromQueue && !menuFromHistory &&
@@ -5855,14 +5853,6 @@ private fun OchordApp(
                             }
                         }
                     },
-                onRemoveFromCache = if (inCache && !(fromPlayer && !fromQueue)) {
-                    {
-                        songActions = null
-                        removeFromCache(listOf(song))
-                    }
-                } else {
-                    null
-                },
                 onRemoveFromHistory = song.feedbackToken?.takeIf { menuFromHistory }?.let { token ->
                     {
                         songActions = null
@@ -5970,20 +5960,21 @@ private fun OchordApp(
         }
         // ---- Now Playing ----
         if (playerRaised) {
-            val keepScreenOnMode by AppSettings.keepScreenOnMode.collectAsStateWithLifecycle()
-            val keepPlayerAwake = keepScreenOnMode == KeepScreenOnMode.NOW_PLAYING ||
-                keepScreenOnMode == KeepScreenOnMode.ALWAYS
             PlayerHost(
                 motion = playerSheetMotion.takeUnless { reducePlayerMotion },
                 dock = playerDock,
                 onDismiss = { showNowPlaying = false },
             ) {
-                val playerView = LocalView.current
-                DisposableEffect(playerView, keepPlayerAwake) {
-                    val wasAwake = playerView.keepScreenOn
-                    playerView.keepScreenOn = keepPlayerAwake
-                    onDispose { playerView.keepScreenOn = wasAwake }
-                }
+                // Scope the playing track to the sheet. The page underneath retains
+                // its own palette during interactive dismissal.
+                val playerArt = if (glassMode.enabled)
+                    com.music.ochord.ui.components.rememberRemoteArtworkUrl(playerSong) else null
+                val playerPalette = rememberArtworkPalette(
+                    imageUrl = playerArt, dark = darkTheme, scheme = originalScheme,
+                    album = glassMode.artworkBrightness, animate = false,
+                )
+                MaterialTheme(colorScheme = originalScheme) {
+                com.music.ochord.ui.theme.PageGlass(playerPalette.takeUnless { playerArt.isNullOrBlank() }) {
                 val playerMenuHaze = remember { HazeState() }
                 val playerDragging by remember {
                     derivedStateOf { !reducePlayerMotion && playerDock.openFraction() < 0.999f }
@@ -6044,6 +6035,8 @@ private fun OchordApp(
                     ) { song ->
                         songMenuBody(song)
                     }
+                }
+                }
                 }
             }
         }
@@ -6628,6 +6621,11 @@ private fun OchordApp(
             val isLibraryPlaylistLongPress = target.fromCard &&
                 target.type == BrowseType.PLAYLIST
             BrowseActionsMenu(
+                wordmarkRows = if (wordmarksEnabled && !target.fromCard && target.type == BrowseType.ALBUM &&
+                    target.browseId != null) ({
+                    com.music.ochord.ui.screens.WordmarkRows("album:" + target.browseId,wordmarkAction) { browseActions = null }
+                    com.music.ochord.ui.components.IosMenuSeparator()
+                }) else null,
                 // The live answer, not the one the target was built with.
                 target = target.copy(
                     playlist = playlist ?: offlineEditable?.let {
@@ -6656,13 +6654,13 @@ private fun OchordApp(
                 onAddToLibrary = target.browseId?.takeIf { menuActions.primary == ReleaseAction.ADD }?.let { id ->
                     {
                         browseActions = null
-                        changeLibrary(id, target.type, true)
+                        changeLibrary(id, target.type, true, target.title, target.subtitle, target.thumbnailUrl)
                     }
                 },
                 onRemoveFromLibrary = target.browseId?.takeIf { menuActions.removeFromLibrary }?.let { id ->
                     {
                         browseActions = null
-                        changeLibrary(id, target.type, false)
+                        changeLibrary(id, target.type, false, target.title, target.subtitle, target.thumbnailUrl)
                     }
                 },
                 onAddToPlaylists = if (target.type == BrowseType.ALBUM && target.browseId != null && signedIn) {
@@ -6983,9 +6981,15 @@ private fun OchordApp(
             ) { target ->
                 browseMenuBody(target)
             }
-            // Unified rounded iOS-style menu popover for Library & Playlists
-            // top-bar actions (matches the Playlist page's 3-dot menu and
-            // reacts to Solid / Frosted / Liquid glass settings).
+            IosMenuPopover(
+                item = wordmarkMenu,
+                anchor = topBarMenuAnchor,
+                onDismiss = { wordmarkMenu = null },
+                backdrop = pageBackdrop,
+                hazeState = hazeState,
+            ) { key ->
+                com.music.ochord.ui.screens.WordmarkRows(key,wordmarkAction) { wordmarkMenu = null }
+            }
             IosMenuPopover(
                 item = topBarMenu,
                 anchor = topBarMenuAnchor,
@@ -6995,21 +6999,13 @@ private fun OchordApp(
             ) { menu ->
                 when (menu) {
                     TopBarPopupMenu.LIBRARY_MORE -> {
-                        val printTitles = com.music.ochord.ui.components.LocalPrintArtworkTitles.current
+                        val printTitles by AppSettings.printArtworkTitles.collectAsStateWithLifecycle()
                         IosMenuRow(
-                            label = "Print Title on Artwork",
-                            icon = null,
+                            label = "Print Titles",
+                            icon = com.music.ochord.ui.icons.SfIcons.Font,
                             trailing = { com.music.ochord.ui.components.IosSwitch(checked = printTitles, onCheckedChange = null) },
                             onClick = {
                                 AppSettings.setOption("printArtworkTitles", AppSettings.printArtworkTitles, !printTitles)
-                            },
-                        )
-                        IosMenuRow(
-                            label = if (showCollections) "Hide smart playlists, folders & queues" else "Show smart playlists, folders & queues",
-                            icon = Icons.Rounded.AutoAwesome,
-                            onClick = {
-                                topBarMenu = null
-                                AppSettings.setOption("showCollections",AppSettings.showCollections,!showCollections)
                             },
                         )
                         IosMenuRow(
@@ -7509,41 +7505,6 @@ private fun OchordApp(
                 onSkip = { answer(com.music.ochord.data.webdav.WebDavUploads.Choice.SKIP) },
                 onDismiss = { answer(com.music.ochord.data.webdav.WebDavUploads.Choice.SKIP) },
             )
-        }
-
-        // ---- Discord sign-in (full screen WebView) ----
-        if (showDiscordLogin) {
-            BackHandler { showDiscordLogin = false }
-            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column(Modifier.fillMaxSize()) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = { showDiscordLogin = false }) {
-                            Icon(
-                                Icons.Rounded.Close,
-                                contentDescription = stringResource(R.string.close),
-                                tint = MaterialTheme.colorScheme.onBackground,
-                            )
-                        }
-                        Text(
-                            "Sign in to Discord",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                    }
-                    DiscordLoginScreen(
-                        onTokenCaptured = { token ->
-                            AppSettings.setDiscordToken(token)
-                            showDiscordLogin = false
-                        },
-                    )
-                }
-            }
         }
 
         // ---- Spotify sign-in (full screen WebView) ----
@@ -8243,6 +8204,7 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
     LastfmLoginAlert(
         hazeState = hazeState,
         waiting = lastfmToken != null,
+        starting = lastfmStarting,
         error = lastfmError,
         onSignIn = {
             lastfmError = null
@@ -8251,7 +8213,9 @@ private fun LastfmSignInHost(hazeState: HazeState, onClose: () -> Unit) {
             lastfmStarting = true
             loginScope.launch {
                 val token = runCatching {
-                    LastFM.initialize(
+                    LastFM.configure(
+                        endpoint = AppSettings.lastfmEndpoint.value.ifBlank { LastFM.DEFAULT_API_ENDPOINT },
+                        sessionKey = null,
                         apiKey = AppSettings.lastfmApiKey.value,
                         secret = AppSettings.lastfmSecret.value,
                     )
@@ -8383,7 +8347,7 @@ private fun TopTabletNavPill(
     onActiveTabTap: () -> Unit,
     onOpenSidebar: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+) = com.music.ochord.ui.theme.AnimatedGlassBars {
     val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
     val safeClearance = if (screenWidthDp >= 720) clearance else clearance.coerceAtMost(52.dp)
     if (glassActive) {
@@ -8490,7 +8454,7 @@ private fun BottomFloatingBars(
     onExpand: () -> Unit,
     onBlockedControl: () -> Unit,
     modifier: Modifier = Modifier,
-) {
+) = com.music.ochord.ui.theme.AnimatedGlassBars {
     Column(
         modifier = modifier.onSizeChanged { onHeightChanged(it.height) },
         horizontalAlignment = Alignment.CenterHorizontally,

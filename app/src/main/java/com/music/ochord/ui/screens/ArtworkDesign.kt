@@ -22,14 +22,10 @@ import kotlinx.coroutines.withContext
 
 internal enum class ArtOption(val title: String, val hint: String) {
     Tablet("Adjustable split player", "Center playback on a landscape tablet and open Lyrics, Up Next or Info beside it."),
-    Saver("Now playing screensaver", "Show album art after a minute of inactivity in the full player. Tap to exit."),
-    Artist("Artist listening history", "Show your listening time and most played song on artist pages.")
 }
 
 private val ArtOption.symbol get() = when(this) {
     ArtOption.Tablet -> SfIcons.Fullscreen
-    ArtOption.Saver -> SfIcons.Clock
-    ArtOption.Artist -> SfIcons.Artist
 }
 
 internal object ArtPreferences {
@@ -55,35 +51,3 @@ internal object ArtPreferences {
     }
 }
 
-@Composable internal fun ArtistHistory(page: DetailPage, palette: ArtworkPalette) {
-    val history by produceState<Pair<String,String>?>(null, page.browseId, page.title) {
-        val result = withContext(Dispatchers.IO) {
-            val report = try { ListeningStats.summary(ReplayPeriod.ALL_TIME) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e }
-            catch (_: Exception) { return@withContext null }
-            val artist = report.artists.firstOrNull { it.browseId == page.browseId }
-                ?: report.artists.firstOrNull { it.title.equals(page.title, true) }
-            val top = report.songs.filter { it.song.artistId == page.browseId || it.song.artist.equals(page.title, true) }
-                .maxByOrNull { it.plays }
-            artist?.let {
-                val minutes = it.ms / 60000
-                Pair("${it.plays} plays  ·  ${minutes / 60}h ${minutes % 60}m",
-                    top?.let { track -> "Most played  ·  ${track.song.title}" }.orEmpty())
-            }
-        }
-        value = result
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)
-        .lightweightLiquidGlass(RoundedCornerShape(22.dp), palette.elevated)
-        .background(palette.elevated.copy(alpha=.62f)).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(SfIcons.History, null, tint = palette.accent, modifier = Modifier.size(18.dp))
-            Text("Your history with ${page.title}", color = palette.onBackground, style = MaterialTheme.typography.labelLarge)
-        }
-        Spacer(Modifier.height(8.dp))
-        history?.let { (total, top) ->
-            Text(total, color = palette.onBackground, style = MaterialTheme.typography.headlineSmall)
-            if (top.isNotBlank()) Text(top, color = palette.onBackgroundVariant, maxLines = 2)
-        } ?: Text("Listening history will appear here as you play this artist.", color = palette.onBackgroundVariant)
-    }
-}

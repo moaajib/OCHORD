@@ -168,6 +168,7 @@ internal fun LandscapePlayerLayout(
             contentAlignment = Alignment.TopCenter,
         ) {
             val compact = maxHeight < LANDSCAPE_COMPACT_HEIGHT
+            val splitScale = if (split) (maxHeight.value / 750f).coerceIn(0.82f, 1.12f) else 1f
             val compactStack = maxHeight < 680.dp
             val keepTransport = maxWidth >= 760.dp && maxHeight >= 500.dp
             val hinge = design.hinge.takeIf { split }
@@ -187,39 +188,55 @@ internal fun LandscapePlayerLayout(
                         bottom = if (compact) 8.dp else 20.dp,
                     ),
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(left)
-                        .fillMaxHeight()
-                        .padding(horizontal = gutter),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                // Keep the queue at system density. Fit the left stack to the
+                // available height and preserve the hinge and panel weights.
+                Box(
+                    Modifier.weight(left).fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    // The sleeve is square and takes whichever of the two axes
-                    // runs out first once the row below has had its height —
-                    // the column's width on a big tablet, the height on
-                    // anything shorter. Measured here rather than estimated,
-                    // so the row under it can never be pushed off the bottom.
-                    BoxWithConstraints(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
+                    val controlsDensity = if (split) androidx.compose.ui.unit.Density(
+                        density.density * splitScale, density.fontScale
+                    ) else density
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        androidx.compose.ui.platform.LocalDensity provides controlsDensity
                     ) {
-                        artwork(Modifier.size(minOf(maxWidth, maxHeight)))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .widthIn(max = if (split) 510.dp else androidx.compose.ui.unit.Dp.Infinity)
+                                .fillMaxWidth(if (split) 0.84f else 1f)
+                                .padding(horizontal = if (split) 0.dp else gutter),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            // The sleeve is square and takes whichever of the two axes
+                            // runs out first once the row below has had its height —
+                            // the column's width on a big tablet, the height on
+                            // anything shorter. Measured here rather than estimated,
+                            // so the row under it can never be pushed off the bottom.
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                val side = minOf(if (split) maxWidth * 0.83f else maxWidth, maxHeight)
+                                artwork(Modifier.size(side))
+                            }
+                            // Keep skip and pause within reach during lyrics and queue browsing.
+                            if (split) {
+                                Spacer(Modifier.height(if (compactStack) 16.dp else 28.dp))
+                                mainPane(compactStack)
+                            } else androidx.compose.animation.AnimatedVisibility(
+                                visible = keepTransport && pane != PlayerPane.Main,
+                                enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
+                                exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(220)),
+                            ) {
+                                panelTransport()
+                            }
+                            Spacer(Modifier.height(if (split && !compactStack) 22.dp else if (compact || keepTransport) 12.dp else 24.dp))
+                            actions()
+                        }
                     }
-                    // Keep skip and pause within reach during lyrics and queue browsing.
-                    if (split) {
-                        Spacer(Modifier.height(12.dp))
-                        mainPane(compactStack)
-                    } else androidx.compose.animation.AnimatedVisibility(
-                        visible = keepTransport && pane != PlayerPane.Main,
-                        enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
-                        exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(220)),
-                    ) {
-                        panelTransport()
-                    }
-                    Spacer(Modifier.height(if (compact || keepTransport) 12.dp else 24.dp))
-                    actions()
                 }
 
                 if (hinge != null) {
@@ -476,7 +493,8 @@ internal fun LandscapeCredits(
                 val artistColor = chromeWhite(0.55f)
                 MarqueeText(
                     text = song.title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontFamily = LocalPlayerTitleFont.current ?: MaterialTheme.typography.titleLarge.fontFamily),
                     color = Color.White,
                     onOverflowChange = { titleOverflowing = it },
                     // Before the title, in the artist line's colour.

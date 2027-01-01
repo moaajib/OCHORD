@@ -54,32 +54,28 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.ochord.R
-import com.music.ochord.auth.clearDiscordWebSession
+
 import com.music.ochord.data.NerdStats
+import com.music.ochord.data.discord.SocialSdk
 import com.music.ochord.data.discord.DiscordRPC
-import com.music.ochord.data.discord.SuperProperties
+
 import com.music.ochord.data.discord.discordAudioQualityLine
 import com.music.ochord.data.model.CARD_ART_PX
 import com.music.ochord.data.model.Song
 import com.music.ochord.data.model.artworkAt
 import com.music.ochord.data.settings.AppSettings
 import com.music.ochord.ui.components.ChoiceAlert
-import com.music.ochord.ui.components.DiscordTokenAlert
+
 import com.music.ochord.ui.components.TextValueAlert
 import com.music.ochord.ui.components.thumbnailBorder
-import com.my.kizzy.rpc.KizzyRPC
+
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** Which dot Discord draws on the avatar, and what it tells other people. */
-enum class DiscordPresenceStatus(val value: String, val label: String, val detail: String) {
-    ONLINE("online", "Online", "Green dot"),
-    IDLE("idle", "Idle", "Amber crescent — as if away"),
-    DND("dnd", "Do not disturb", "Red dash — suppresses their notifications too"),
-}
+
 
 /**
  * The verb on the profile. All four render the same card; only the line above it
@@ -97,26 +93,14 @@ enum class DiscordActivityKind(val value: String, val verb: String, val label: S
  * rendered by the activity, above the tab bar and mini player, rather than
  * inside the scrolling screen where a full-screen scrim would be trapped.
  */
-enum class DiscordDialog { TOKEN, STATUS, ACTIVITY_TYPE, ACTIVITY_NAME, BUTTON_1, BUTTON_2 }
+enum class DiscordDialog { ACTIVITY_TYPE, ACTIVITY_NAME, BUTTON_1, BUTTON_2 }
 
-private fun statusOf(value: String) =
-    DiscordPresenceStatus.entries.firstOrNull { it.value == value } ?: DiscordPresenceStatus.ONLINE
+
 
 private fun kindOf(value: String) =
     DiscordActivityKind.entries.firstOrNull { it.value == value } ?: DiscordActivityKind.LISTENING
 
-@Composable
-private fun localizedStatusCopy(): Map<DiscordPresenceStatus, Pair<String, String>> = mapOf(
-    DiscordPresenceStatus.ONLINE to (
-        stringResource(R.string.status_online) to stringResource(R.string.status_online_detail)
-        ),
-    DiscordPresenceStatus.IDLE to (
-        stringResource(R.string.status_idle) to stringResource(R.string.status_idle_detail)
-        ),
-    DiscordPresenceStatus.DND to (
-        stringResource(R.string.status_dnd) to stringResource(R.string.status_dnd_detail)
-        ),
-)
+
 
 @Composable
 private fun localizedActivityCopy(): Map<DiscordActivityKind, Pair<String, String>> = mapOf(
@@ -134,9 +118,7 @@ private fun localizedActivityCopy(): Map<DiscordActivityKind, Pair<String, Strin
         ),
 )
 
-@Composable
-private fun DiscordPresenceStatus.localizedLabel(): String =
-    localizedStatusCopy().getValue(this).first
+
 
 @Composable
 private fun DiscordActivityKind.localizedLabel(): String =
@@ -164,7 +146,9 @@ fun DiscordScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    val token by AppSettings.discordToken.collectAsStateWithLifecycle()
+    val connection by SocialSdk.connection.collectAsStateWithLifecycle()
+    val note by SocialSdk.note.collectAsStateWithLifecycle()
+    val busy by SocialSdk.busy.collectAsStateWithLifecycle()
     val username by AppSettings.discordUsername.collectAsStateWithLifecycle()
     val name by AppSettings.discordName.collectAsStateWithLifecycle()
     val avatar by AppSettings.discordAvatar.collectAsStateWithLifecycle()
@@ -172,38 +156,20 @@ fun DiscordScreen(
     val useDetails by AppSettings.discordUseDetails.collectAsStateWithLifecycle()
     val showAudioQuality by AppSettings.discordShowAudioQuality.collectAsStateWithLifecycle()
     val advancedMode by AppSettings.discordAdvancedMode.collectAsStateWithLifecycle()
-    val status by AppSettings.discordStatus.collectAsStateWithLifecycle()
+
     val activityType by AppSettings.discordActivityType.collectAsStateWithLifecycle()
     val activityName by AppSettings.discordActivityName.collectAsStateWithLifecycle()
     val button1Text by AppSettings.discordButton1Text.collectAsStateWithLifecycle()
     val button1Visible by AppSettings.discordButton1Visible.collectAsStateWithLifecycle()
     val button2Text by AppSettings.discordButton2Text.collectAsStateWithLifecycle()
     val button2Visible by AppSettings.discordButton2Visible.collectAsStateWithLifecycle()
-    val infoDismissed by AppSettings.discordInfoDismissed.collectAsStateWithLifecycle()
+
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
 
-    val connected = token.isNotEmpty()
+    val connected = connection.isNotEmpty()
     val discordIcon = ImageVector.vectorResource(R.drawable.ic_discord)
 
-    // Refreshes the cached profile whenever the connected account changes. A
-    // failure is left to stand rather than clearing the cache: the usual reason
-    // for one is being offline, and blanking the name every time the phone loses
-    // signal would read as having been signed out.
-    LaunchedEffect(token) {
-        if (token.isEmpty()) {
-            AppSettings.setDiscordAccount("", "", null)
-            return@LaunchedEffect
-        }
-        withContext(Dispatchers.IO) {
-            KizzyRPC.getUserInfo(
-                token,
-                SuperProperties.userAgent,
-                SuperProperties.superPropertiesBase64,
-            ).onSuccess {
-                AppSettings.setDiscordAccount(it.username, it.name, it.avatar)
-            }
-        }
-    }
+
 
     Column(
         modifier = modifier
@@ -218,29 +184,24 @@ fun DiscordScreen(
             name = name,
             username = username,
             avatar = avatar,
-            status = statusOf(status),
+
             icon = discordIcon,
             onConnect = onOpenLogin,
         )
 
-        if (!connected) {
-            SettingsGroup(
-                footer = stringResource(R.string.discord_sign_in_footer),
-            ) {
-                SettingsRow(
-                    icon = SfIcons.Key,
-                    title = stringResource(R.string.enter_token_instead),
-                    subtitle = stringResource(R.string.enter_token_instead_subtitle),
-                    onClick = { onOpenDialog(DiscordDialog.TOKEN) },
-                )
+        if (!connected && !busy) {
+            SettingsGroup {
+                SettingsRow(icon = discordIcon, title = "Use Discord on this device",
+                    subtitle = "Use the signed-in Discord app without linking an account.",
+                    onClick = { SocialSdk.connect(true) })
             }
         }
-
-        AnimatedVisibility(visible = !infoDismissed) {
-            NoticeCard(
-                text = stringResource(R.string.discord_token_warning),
-                onDismiss = { AppSettings.setDiscordInfoDismissed(true) },
-            )
+        if (busy || connected || note.isNotBlank()) {
+            Text(note.ifBlank { "Activity sharing follows your Discord privacy settings." },
+                modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (busy || !connected) SettingsGroup {
+                DestructiveRow(label = stringResource(R.string.disconnect), onClick = { SocialSdk.disconnect() })
+            }
         }
 
         SettingsGroup(
@@ -311,13 +272,7 @@ fun DiscordScreen(
         AnimatedVisibility(visible = connected && rpcEnabled && advancedMode) {
             Column(Modifier.fillMaxWidth()) {
                 SettingsGroup(header = stringResource(R.string.presence)) {
-                    SettingsRow(
-                        icon = SfIcons.RadioButtonChecked,
-                        title = stringResource(R.string.status),
-                        value = statusOf(status).localizedLabel(),
-                        onClick = { onOpenDialog(DiscordDialog.STATUS) },
-                    )
-                    RowDivider()
+
                     SettingsRow(
                         icon = SfIcons.Tune,
                         title = stringResource(R.string.activity),
@@ -390,8 +345,7 @@ fun DiscordScreen(
                 DestructiveRow(
                     label = stringResource(R.string.disconnect),
                     onClick = {
-                        AppSettings.clearDiscordAccount()
-                        clearDiscordWebSession()
+                        SocialSdk.disconnect()
                     },
                 )
             }
@@ -408,7 +362,7 @@ private fun DiscordAccountCard(
     name: String,
     username: String,
     avatar: String,
-    status: DiscordPresenceStatus,
+
     icon: ImageVector,
     onConnect: () -> Unit,
 ) {
@@ -446,25 +400,7 @@ private fun DiscordAccountCard(
                     )
                 }
             }
-            if (connected) {
-                Box(
-                    modifier = Modifier
-                        .size(15.dp)
-                        .align(Alignment.BottomEnd)
-                        // Discord rings the dot in the card's own colour so it
-                        // reads as punched out of the avatar rather than on it.
-                        .border(2.5.dp, cardColor, CircleShape)
-                        .padding(2.5.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when (status) {
-                                DiscordPresenceStatus.IDLE -> MaterialTheme.colorScheme.tertiary
-                                DiscordPresenceStatus.DND -> MaterialTheme.colorScheme.error
-                                DiscordPresenceStatus.ONLINE -> MaterialTheme.colorScheme.primary
-                            },
-                        ),
-                )
-            }
+
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -497,39 +433,7 @@ private fun DiscordAccountCard(
 }
 
 /** A one-off explanation with its own dismiss, shaped like a settings group. */
-@Composable
-private fun NoticeCard(text: String, onDismiss: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            // Same 26dp gap SettingsGroup leaves above itself, so this sits in
-            // the rhythm of the groups either side of it.
-            .padding(start = GROUP_INSET, end = GROUP_INSET, top = 26.dp),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(com.music.ochord.ui.components.settingsGlass(GroupShape, MaterialTheme.colorScheme.surfaceVariant))
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(R.string.got_it),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onDismiss)
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
-            )
-        }
-    }
-}
+
 
 /**
  * The card as Discord will draw it: heading, sleeve, an optional quality line, a
@@ -731,66 +635,9 @@ fun DiscordDialogHost(
     hazeState: HazeState,
     onDismiss: () -> Unit,
 ) {
-    val rejectedToken = stringResource(R.string.discord_token_rejected)
-    when (which) {
-        DiscordDialog.TOKEN -> {
-            val scope = rememberCoroutineScope()
-            var input by remember { mutableStateOf("") }
-            var error by remember { mutableStateOf<String?>(null) }
-            var checking by remember { mutableStateOf(false) }
-            DiscordTokenAlert(
-                hazeState = hazeState,
-                tokenInput = input,
-                onTokenInputChange = { input = it },
-                error = error,
-                loading = checking,
-                // Verified before it is saved, because a token that doesn't work
-                // fails silently later: the presence simply never appears, with
-                // nothing on this screen to say why.
-                onSave = {
-                    checking = true
-                    error = null
-                    scope.launch {
-                        val trimmed = input.trim()
-                        val info = withContext(Dispatchers.IO) {
-                            KizzyRPC.getUserInfo(
-                                trimmed,
-                                SuperProperties.userAgent,
-                                SuperProperties.superPropertiesBase64,
-                            )
-                        }
-                        info.onSuccess {
-                            AppSettings.setDiscordAccount(it.username, it.name, it.avatar)
-                            AppSettings.setDiscordToken(trimmed)
-                            onDismiss()
-                        }.onFailure {
-                            error = rejectedToken
-                            checking = false
-                        }
-                    }
-                },
-                onDismiss = onDismiss,
-            )
-        }
 
-        DiscordDialog.STATUS -> {
-            val current by AppSettings.discordStatus.collectAsStateWithLifecycle()
-            val copy = localizedStatusCopy()
-            ChoiceAlert(
-                hazeState = hazeState,
-                title = stringResource(R.string.status),
-                message = stringResource(R.string.status_dialog_message),
-                options = DiscordPresenceStatus.entries,
-                selected = statusOf(current),
-                label = { copy.getValue(it).first },
-                detail = { copy.getValue(it).second },
-                onSelect = {
-                    AppSettings.setDiscordStatus(it.value)
-                    onDismiss()
-                },
-                onDismiss = onDismiss,
-            )
-        }
+    when (which) {
+
 
         DiscordDialog.ACTIVITY_TYPE -> {
             val current by AppSettings.discordActivityType.collectAsStateWithLifecycle()

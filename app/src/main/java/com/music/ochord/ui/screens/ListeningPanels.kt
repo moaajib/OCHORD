@@ -33,7 +33,7 @@ import kotlin.math.roundToInt
             .then(panelGlass(RoundedCornerShape(30.dp),MaterialTheme.colorScheme.background))
             .padding(horizontal=20.dp,vertical=14.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
-                Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                Text(title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onSurface)
                 GlassAction("Close",close)
             }
             HorizontalDivider(Modifier.padding(vertical=10.dp),color=MaterialTheme.colorScheme.outline.copy(alpha=.25f))

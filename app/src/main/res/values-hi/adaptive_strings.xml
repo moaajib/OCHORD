@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Apple Music, Spotify, YouTube लिंक या CSV / TXT / M3U फ़ाइल से</string>
     <string name="ochord_pref_28">गोल किनारे, वृत्त, घुमावदार वर्ग, वर्ग या कैप्सूल आकार का कवर चुनें</string>
     <string name="ochord_pref_29">गाना चलते समय मिनी प्लेयर का कवर लगातार घुमाएँ</string>
-    <string name="ochord_pref_30">Apple Music जैसा तीन हिस्सों वाला मिनी प्लेयर, 700×60 dp के डिफ़ॉल्ट बार, साइडबार और ऊपर नेविगेशन का विकल्प</string>
+    <string name="ochord_pref_30">Apple Music जैसा तीन हिस्सों वाला मिनी प्लेयर, 600×65 / 700×60 dp के डिफ़ॉल्ट बार, साइडबार और ऊपर नेविगेशन का विकल्प</string>
     <string name="ochord_pref_31">फ़्लोटिंग बार ऊपर बीच में ले जाएँ और नेविगेशन बार का ऐनिमेशन बंद करें</string>
     <string name="ochord_pref_32">टैबलेट के मिनी प्लेयर में बाईं ओर शफ़ल और दोहराने के बटन दिखाएँ</string>
     <string name="ochord_pref_33">दाईं ओर से मुख्य प्लेयर में गाने का मेन्यू सीधे खोलें</string>

@@ -48,7 +48,7 @@
   <string name="ochord_pref_27">Az Apple Music-től, Spotify, YouTube URL vagy CSV / TXT / M3U fájl</string>
   <string name="ochord_pref_28">Válassza a kerek, körös, sziklós, négyzetes vagy kapszulás műalkotást</string>
   <string name="ochord_pref_29">Folyamatosan fordítsák a címlapot a mini-játszóra, miközben játszanak</string>
-  <string name="ochord_pref_30">Apple Music–stílusú 3 zóna mini lejátszó, 700×60 dp alapértelmezett pálcák, oldalsó pálcás és választható felső navigációs tabletták</string>
+  <string name="ochord_pref_30">Apple Music–stílusú 3 zóna mini lejátszó, 600×65 / 700×60 dp alapértelmezett pálcák, oldalsó pálcás és választható felső navigációs tabletták</string>
   <string name="ochord_pref_31">A lebegő navigációs tablettát a felső középen mozgatja és kikapcsolja az Animated Navigation Bar-t.</string>
   <string name="ochord_pref_32">Mutasd meg a Mini Player tablettájának bal zónájában található Shuffle és Repeat vezérlőpontokat</string>
   <string name="ochord_pref_33">Nyisd ki a Main Player dal menüjét közvetlenül a jobb zónából</string>

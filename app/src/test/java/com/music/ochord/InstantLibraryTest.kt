@@ -14,7 +14,4 @@ class InstantLibraryTest {
             assertEquals(songs.filter { it.title.contains(term,true) || it.artist.contains(term,true) },index.find(term))
         }
     }
-    @Test fun freshProviderHasBoundedWait() {
-        assertEquals(1350L,SourceResolver.instantBudget(listOf("unseen")))
-    }
 }

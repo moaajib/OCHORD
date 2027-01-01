@@ -62,6 +62,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val canvasOverCellular get() = AppSettings.canvasOverCellular
         override val fullBleedArtwork get() = AppSettings.fullBleedArtwork
         override val portraitCoverArt get() = AppSettings.portraitCoverArt
+        override val bottomActions get() = AppSettings.bottomActions
+        override fun toggleDuration() = AppSettings.setShowTotalDuration(!AppSettings.showTotalDuration.value)
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val showQueueHistory get() = AppSettings.showQueueHistory
@@ -87,7 +89,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showNerdStats get() = AppSettings.showNerdStats
         override val showBestPart get() = AppSettings.showBestPart
         override val showListenTogetherButton get() = AppSettings.showListenTogetherButton
-        override val showAudioOutputButton get() = AppSettings.showAudioOutputButton
+
         override val spotifyCanvasAutoHide get() = AppSettings.effectiveSpotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
@@ -125,6 +127,16 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     @Composable
     override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = rememberAndroidOutputPicker(onOpen)
+
+    override fun openCastSettings() {
+        val intent = android.content.Intent(android.provider.Settings.ACTION_CAST_SETTINGS)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            app.startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            android.widget.Toast.makeText(app, "Cast is unavailable on this device", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
 
     override fun selectAudioOutput(id: Int?) {
         AudioRouting.select(id)

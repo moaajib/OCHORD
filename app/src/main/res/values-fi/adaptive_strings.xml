@@ -48,7 +48,7 @@
   <string name="ochord_pref_27">Apple Musicilta, Spotify, YouTube URL tai CSV / TXT / M3U-tiedosto</string>
   <string name="ochord_pref_28">Valitse pyöreä, ympyrä, kiertävä, neliö tai kapseli</string>
   <string name="ochord_pref_29">Käännä koko ajan peiteliikkeä mini-pelaajalla</string>
-  <string name="ochord_pref_30">Apple Music–tyylinen 3-vyöhykkeellä oleva mini-pelaaja, 700×60 dp oletusarvot, sivulaji ja valinnainen ylänavigointipyyli</string>
+  <string name="ochord_pref_30">Apple Music–tyylinen 3-vyöhykkeellä oleva mini-pelaaja, 600×65 / 700×60 dp oletusarvot, sivulaji ja valinnainen ylänavigointipyyli</string>
   <string name="ochord_pref_31">Siirretään kelluva navigointi pilleri yläkertaan ja sammutetaan Animated Navigation Bar</string>
   <string name="ochord_pref_32">Näytä tabletti- mini- pelaajan vasemmalla alueella Shuffle ja Repeat -ohjaus</string>
   <string name="ochord_pref_33">Avaa Main Player-laulu-menuu suoraan oikealta alueelta</string>

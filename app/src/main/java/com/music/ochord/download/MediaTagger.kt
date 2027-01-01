@@ -362,7 +362,11 @@ object MediaTagger {
             wordLyrics = wordLyrics,
         ) ?: return wholeFile
 
-        val temp = File(context.cacheDir, "tagging-${track.videoId.hashCode()}-${System.nanoTime()}.flac")
+        val folder = context.filesDir.resolve("downloads")
+        // Keep the data group on rename, even when the target is a pending file.
+        val privateTarget = uri.scheme == "file" && uri.path?.let { File(it).parentFile } == folder
+        val temp = if (privateTarget) File(folder, ".tagging-${System.nanoTime()}.part")
+            else File(context.cacheDir, "tagging-${track.videoId.hashCode()}-${System.nanoTime()}.flac")
         return runCatching {
             temp.outputStream().buffered().use { sink ->
                 sink.write(rewrite.metadata)

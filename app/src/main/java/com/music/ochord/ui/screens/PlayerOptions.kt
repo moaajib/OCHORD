@@ -76,56 +76,6 @@ internal fun localMotion(song: Song): com.music.ochord.data.canvas.CanvasArtwork
 }
 
 
-// Only observe initial touches. All swipes and taps continue through to the player.
-@Composable internal fun screenSaver(song: Song, art: String?): Modifier {
-    var touch by remember { mutableIntStateOf(0) }
-    var visible by remember { mutableStateOf(false) }
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val old = view.keepScreenOn
-        view.keepScreenOn = true
-        onDispose { view.keepScreenOn = old }
-    }
-    LaunchedEffect(touch) {
-        delay(60_000)
-        visible = true
-    }
-    if (visible) {
-        val dismiss = { visible = false; touch++; Unit }
-        Dialog(onDismissRequest = dismiss, properties = DialogProperties(
-            usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-            DisposableEffect(window) {
-                window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                onDispose { window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-            }
-            BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clickable(onClickLabel = "Return to player", onClick = dismiss),
-                contentAlignment = Alignment.Center) {
-                AsyncImage(model = art, contentDescription = null, alpha = .23f,
-                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                val size = minOf(maxHeight * .54f, maxWidth * .76f, 440.dp)
-                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.size(size).clip(RoundedCornerShape(24.dp))) {
-                        AsyncImage(model = art, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    }
-                    Spacer(Modifier.height(22.dp))
-                    Text(song.title, style = MaterialTheme.typography.headlineSmall, color = Color.White,
-                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(song.artist, color = Color.White.copy(alpha = .72f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
-    return Modifier.pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                awaitPointerEvent(PointerEventPass.Initial)
-                touch++
-            }
-        }
-    }
-}
-
 // A removed per-device profile may still have left its temporary bands active.
 internal fun restoreManualEqualizer(context: Context) {
     val legacy = context.getSharedPreferences("ochord_art_styles", Context.MODE_PRIVATE)

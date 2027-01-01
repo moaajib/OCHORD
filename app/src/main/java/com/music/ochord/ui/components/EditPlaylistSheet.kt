@@ -401,20 +401,6 @@ fun EditPlaylistSheet(
                                 }
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
-                        // Pagination indicator row (camera glyph + preset dots)
-                        CoverStudio(
-                            title = title.ifBlank { target.title },
-                            art = trackArt,
-                            single = pickedCoverUri?.toString() ?: selectedPresetUrl
-                                ?: target.thumbnailUrl?.takeIf(String::isNotBlank) ?: trackArt.firstOrNull(),
-                            enabled = !saving,
-                        ) { uri ->
-                            pickedCoverUri = uri
-                            selectedPresetUrl = null
-                            scope.launch { coversState.animateScrollToItem(0) }
-                        }
-
                         Spacer(Modifier.height(22.dp))
                         // Centered bold Playlist Title input
                         BasicTextField(

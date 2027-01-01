@@ -48,7 +48,7 @@
   <string name="ochord_pref_27">Mula sa Apple Music, Spotify, YouTube URL, o CSV / TXT / M3U file</string>
   <string name="ochord_pref_28">Piliin ang mga rounded, circle, squirrel, square, o capsule artwork</string>
   <string name="ochord_pref_29">Patuloy na i-rotate ang cover art sa mini player habang naglalaro</string>
-  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 700×60 dp default bar, sidebar, at optional top navigation tablet</string>
+  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 600×65 / 700×60 dp default bar, sidebar, at optional top navigation tablet</string>
   <string name="ochord_pref_31">I-move ang floating navigation pill sa itaas sa gitna at i-off ang Animated Navigation Bar</string>
   <string name="ochord_pref_32">Ipakita ang mga kontrol ng Pag-aalis at Pag-uulit sa kaliwang zone ng tablet mini player</string>
   <string name="ochord_pref_33">Buksan ang menu ng kanta ng Main Player nang direkta mula sa kanang zone</string>

@@ -48,7 +48,7 @@
   <string name="ochord_pref_27">Από την Apple Music, Spotify, YouTube URL, ή αρχείο CSV / TXT / M3U</string>
   <string name="ochord_pref_28">Επιλέξτε στρογγυλοποιημένα, κύκλους, στυρίδες, τετράγωνα ή καψουλάκια</string>
   <string name="ochord_pref_29">Εξακολουθήστε να περιστρέφετε το εξώφυλλο στο μίνι παίκτη ενώ παίζετε</string>
-  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 700×60 dp προεπιλεγμένες γραμμές, πλευρική γραμμή, και προαιρετικό κορυφαίο χάπι πλοήγησης</string>
+  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 600×65 / 700×60 dp προεπιλεγμένες γραμμές, πλευρική γραμμή, και προαιρετικό κορυφαίο χάπι πλοήγησης</string>
   <string name="ochord_pref_31">Μετακινεί το πλεονέκτημα πλοήγησης στην κορυφή του κέντρου και απενεργοποιεί τη γραμμή πλοήγησης</string>
   <string name="ochord_pref_32">Δείξτε τα στοιχεία Shuffle και Repeat στην αριστερή ζώνη του mini player tablet</string>
   <string name="ochord_pref_33">Ανοίξτε το μενού τραγουδιών Main Player απευθείας από την δεξιά ζώνη</string>

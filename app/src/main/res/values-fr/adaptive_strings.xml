@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Depuis Apple Music, Spotify, un lien YouTube ou un fichier CSV, TXT ou M3U</string>
     <string name="ochord_pref_28">Pochette arrondie, ronde, carrée à angles doux, carrée ou en capsule</string>
     <string name="ochord_pref_29">Faire tourner la pochette du mini-lecteur pendant la lecture</string>
-    <string name="ochord_pref_30">Mini-lecteur à trois zones façon Apple Music, barres de 700×60 dp, barre latérale et navigation haute facultative</string>
+    <string name="ochord_pref_30">Mini-lecteur à trois zones façon Apple Music, barres de 600×65 / 700×60 dp, barre latérale et navigation haute facultative</string>
     <string name="ochord_pref_31">Centrer la navigation flottante en haut et désactiver la barre animée</string>
     <string name="ochord_pref_32">Afficher Lecture aléatoire et Répétition à gauche du mini-lecteur sur tablette</string>
     <string name="ochord_pref_33">Ouvrir le menu du titre du lecteur principal depuis la zone droite</string>

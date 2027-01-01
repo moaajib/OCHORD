@@ -78,7 +78,7 @@ import androidx.compose.ui.unit.sp
 import com.music.ochord.R
 import com.music.ochord.sharedui.resources.Res
 import com.music.ochord.sharedui.resources.ic_google_g
-import com.music.ochord.sharedui.resources.ochord_silver_logo
+import com.music.ochord.sharedui.resources.ochord_vinyl_note
 import org.jetbrains.compose.resources.painterResource
 import com.music.ochord.ui.icons.OchordIcons
 import androidx.compose.ui.semantics.semantics
@@ -204,7 +204,7 @@ private fun ColumnScope.NamePage(
         Column {
             Spacer(Modifier.height(56.dp))
             Image(
-                painter = painterResource(Res.drawable.ochord_silver_logo),
+                painter = painterResource(Res.drawable.ochord_vinyl_note),
                 contentDescription = null,
                 modifier = Modifier.size(36.dp),
             )

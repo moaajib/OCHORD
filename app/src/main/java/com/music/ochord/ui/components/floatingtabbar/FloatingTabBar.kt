@@ -847,7 +847,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     pill.reduceMotion = !liquidGlassAnimation
     // The lens samples the recorded page, and "reduce dynamic blur" stops that
     // recording. There the flat pill carries the whole motion on its own.
-    val glassPill = isGlassSupported() && !reduceDynamicBlur
+    val glassPill = isGlassSupported() && !reduceDynamicBlur && !AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val barGlass = rememberLayerBackdrop()
     val tabRow = rememberLayerBackdrop()
 
@@ -909,7 +909,7 @@ private fun SharedTransitionScope.ExpandedTabs(
         val x = position * tabStepPx + tabWidthPx / 2f
         Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
     }
-    val showPill = selectedTabIndex >= 0 && tabWidthPx > 0f && liquidGlassAnimation
+    val showPill = colors.indicatorColor.alpha > 0f && selectedTabIndex >= 0 && tabWidthPx > 0f && liquidGlassAnimation
 
     LaunchedEffect(selectedTabIndex) {
         if (selectedTabIndex >= 0) {

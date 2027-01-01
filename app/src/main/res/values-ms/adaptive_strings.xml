@@ -48,7 +48,7 @@
   <string name="ochord_pref_27">Dari Apple Music, Spotify, YouTube URL, atau fail CSV / TXT / M3U</string>
   <string name="ochord_pref_28">Pilih gambar bulat, bulatan, keriting, persegi, atau kapsul</string>
   <string name="ochord_pref_29">Berputar terus-menerus seni sampul pada pemain mini semasa bermain</string>
-  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 700×60 dp bar lalai, sidebar, dan pilihan pil navigasi atas</string>
+  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 600×65 / 700×60 dp bar lalai, sidebar, dan pilihan pil navigasi atas</string>
   <string name="ochord_pref_31">Menggerakkan pil navigasi terapung ke bahagian atas dan mematikan Bar Navigasi Animasi</string>
   <string name="ochord_pref_32">Tampilkan kawalan Shuffle dan Ulangi di zon kiri pemain mini tablet</string>
   <string name="ochord_pref_33">Buka menu lagu Main Player secara langsung dari zon kanan</string>

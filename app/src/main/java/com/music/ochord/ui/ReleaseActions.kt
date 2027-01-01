@@ -11,7 +11,7 @@ internal data class ReleaseActions(
     val download: Boolean = false,
 )
 
-/** The page has one slot. The overflow menu always has room for both actions. */
+/** Download availability is independent of library membership. */
 internal fun releaseActions(
     type: BrowseType,
     id: String?,
@@ -24,7 +24,7 @@ internal fun releaseActions(
         return ReleaseActions()
     }
     // The linked Spotify library uses its own IDs, never the YouTube library endpoint.
-    if (id.startsWith(SPOTIFY_PAGE_PREFIX)) return ReleaseActions(ReleaseAction.DOWNLOAD, download = true)
+    if (id.startsWith(SPOTIFY_PAGE_PREFIX) && latestSaved == null) return ReleaseActions(ReleaseAction.DOWNLOAD, download = true)
     if (id.startsWith("local:")) {
         // Imported playlists contain online tracks. Other device collections are already local.
         return if (id.startsWith("local:playlist:sp_local_")) {

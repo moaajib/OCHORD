@@ -1,6 +1,6 @@
 <p align="center"><img src="Logo.png" width="80" alt="OCHORD"></p>
 
-# OCHORD 3.0 · Stable Build 94
+# OCHORD v3.0
 
 **Discord Rich Presence with the Discord Social SDK** · **Custom fonts and wordmarks** · **Adaptive Glass**
 
@@ -45,7 +45,7 @@ For an individual album or artist, enable **Custom wordmarks**, open its three-d
 
 ## Choose your APK
 
-**Already on an earlier 3.0 test build?** The updater compares version names. Download the matching Build 94 APK below and install it over your current copy.
+**Already on an earlier 3.0 test build?** The updater compares version names. Download the matching v3.0 APK below and install it over your current copy.
 
 Android 8.0 or later. Install over your existing copy and confirm in Android. [Verify the SHA-256 checksums](https://github.com/moaajib/OCHORD/releases/download/v3.0/SHA256SUMS.txt).
 
@@ -59,6 +59,23 @@ Android 8.0 or later. Install over your existing copy and confirm in Android. [V
 ## More ways to listen
 
 Enjoy synced lyrics, translation and pronunciation, your own API provider with OCHORD Intelligence, Live Canvas, 8D Audio, EQ, crossfade, Automix, gapless playback, Listen Together, Replay, private listening, local music, playlist imports, widgets, Drive backups and compatible USB DAC output. Hi-Res Lossless, Dolby Atmos and motion artwork depend on the recording, provider and device. Add-ons requiring the separate BitChord authentication server remain unavailable in this build.
+
+## Build OCHORD v3.0 from source
+
+Use the source on this branch for v3.0. The original release tag predates this source publication. The published APKs remain available on the [release page](https://github.com/moaajib/OCHORD/releases/tag/v3.0).
+
+For Android development on Windows, install JDK 17, Android SDK platform 37, NDK 27.0.12077973, CMake 3.22.1 and PowerShell 7. Set ANDROID_HOME to your Android SDK directory. Obtain the standalone Discord Social SDK 1.11.25943 archive through the [Discord Developer Portal](https://discord.com/developers/applications). The SDK is supplied separately.
+
+Run these commands from the repository root, substituting the path to your SDK archive.
+
+```powershell
+./app/src/main/cpp/BuildDiscord.ps1 -Archive "C:/path/to/discord_social_sdk.zip" -Sdk $env:ANDROID_HOME
+./gradlew.bat :app:assembleDevDebug
+```
+
+The script checks the SDK checksum, extracts its Android library and compiles the native bridge. Generated files stay under the ignored output directory. Debug builds use the local Android debug key. For an unsigned production build, run `./gradlew.bat :app:assembleProdRelease`. Use your own signing setup for distribution. A separately signed build cannot update the official installation.
+
+Optional integration settings belong in an untracked local.properties file or environment variables. Keep signing material and service credentials private.
 
 ## Community and support
 

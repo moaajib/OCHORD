@@ -73,6 +73,8 @@
         <provider android:authorities="androidx.car.app.connection" />
     </queries>
 
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
     <application
         android:name=".OchordApplication"
         android:allowBackup="true"
@@ -547,6 +549,15 @@
             android:authorities="${applicationId}.carart"
             android:exported="true" />
 
+        <service android:name="com.discord.socialsdk.ForegroundService" tools:node="remove" />
+        <activity android:name="com.discord.socialsdk.AuthenticationActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="discord-1587537499729821788" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>

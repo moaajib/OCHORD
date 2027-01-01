@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">מ־Apple Music, מ־Spotify, מקישור YouTube או מקובץ CSV / TXT / M3U</string>
     <string name="ochord_pref_28">בחירת עטיפה מעוגלת, עגולה, ריבוע מעוגל, ריבוע או קפסולה</string>
     <string name="ochord_pref_29">סיבוב רציף של העטיפה בנגן הממוזער בזמן הנגינה</string>
-    <string name="ochord_pref_30">נגן ממוזער בסגנון Apple Music עם שלושה אזורים, סרגלי 700×60 dp כברירת מחדל, סרגל צד וניווט עליון לבחירה</string>
+    <string name="ochord_pref_30">נגן ממוזער בסגנון Apple Music עם שלושה אזורים, סרגלי 600×65 / 700×60 dp כברירת מחדל, סרגל צד וניווט עליון לבחירה</string>
     <string name="ochord_pref_31">העברת סרגל הניווט הצף למרכז העליון וכיבוי הנפשת הניווט</string>
     <string name="ochord_pref_32">הצגת ערבוב וחזרה משמאל בנגן הממוזער בטאבלט</string>
     <string name="ochord_pref_33">פתיחת תפריט השיר בנגן הראשי ישירות מהאזור הימני</string>

@@ -5,8 +5,8 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ArtworkDesignTest {
-    @Test fun historyIsIndependentOfRetiredPageOptions() {
-        assertEquals(setOf("Artist", "Saver", "Tablet"),
+    @Test fun onlyTabletPlayerOptionRemains() {
+        assertEquals(setOf("Tablet"),
             ArtOption.entries.map { it.name }.toSet())
     }
 }

@@ -39,6 +39,7 @@ import com.music.ochord.ui.theme.LocalAccentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -365,15 +366,9 @@ fun MiniPlayer(
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
-    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value || AppSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
-    val rimColor = rimColorSetting.resolve(
-        isLight = isLight,
-        alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness,
-    )
     val widthDp by AppSettings.miniPlayerWidthDp.collectAsStateWithLifecycle()
     val miniHeightDp by AppSettings.miniPlayerHeightDp.collectAsStateWithLifecycle()
     val miniIconSizeDp by AppSettings.miniPlayerIconSizeDp.collectAsStateWithLifecycle()
@@ -435,10 +430,11 @@ fun MiniPlayer(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
+            .barFeedback(shape)
             .clip(shape)
             .then(
                 if (reduceDynamicBlur) {
-                    Modifier.background(if (isLight) Color.White else MaterialTheme.colorScheme.surface)
+                    Modifier.background(if (isLight && !com.music.ochord.ui.theme.LocalAdaptiveGlass.current) Color.White else MaterialTheme.colorScheme.surface)
                 } else {
                     Modifier.deepFrostedGlass(
                         shape = shape,
@@ -448,13 +444,7 @@ fun MiniPlayer(
                     )
                 },
             )
-            .then(
-                if (rimBrightness > 0.01f) {
-                    Modifier.border(0.75.dp, rimColor, shape)
-                } else {
-                    Modifier
-                },
-            )
+
             .clickable(onClick = onExpand),
     ) {
         PlaybackProgress(position, durationMs, animationsActive)
@@ -916,7 +906,21 @@ internal fun MiniPlayerArtwork(
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
     spinning: Boolean = false,
 ) {
-    val model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
+    val coverUrl = rememberRemoteArtworkUrl(song)
+    val model = coverUrl?.artworkAt(ROW_ART_PX)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val fullBleed = com.music.ochord.data.settings.AppSettings.fullBleedArtwork.collectAsState().value
+    LaunchedEffect(coverUrl, fullBleed) {
+        if (fullBleed && !coverUrl.isNullOrBlank()) {
+            try {
+                com.music.ochord.ui.player.warmPlayerCover(context, coverUrl)
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                // The visible player has its own retry and offline fallback.
+            }
+        }
+    }
     val circleEnabled by AppSettings.miniPlayerSpinningArt.collectAsStateWithLifecycle()
     val rotation = remember(song.videoId, circleEnabled) { mutableFloatStateOf(0f) }
     LaunchedEffect(spinning, rotation) {

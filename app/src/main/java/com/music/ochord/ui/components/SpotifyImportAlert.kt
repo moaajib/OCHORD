@@ -122,11 +122,11 @@ fun SpotifyImportAlert(
         }
     }
 
-    AlertScaffold(hazeState = hazeState, onDismiss = { if (!working) onDismiss() }) {
+    AlertScaffold(playlist = true, hazeState = hazeState, onDismiss = { if (!working) onDismiss() }) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 520.dp)
+                .weight(1f, fill = false).heightIn(max = 520.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 19.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

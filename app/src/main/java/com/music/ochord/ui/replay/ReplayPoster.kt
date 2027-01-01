@@ -135,7 +135,7 @@ internal suspend fun renderReplayPoster(
         }
     }
     text("OCHORD",1840f,fonts.label(34f,muted))
-    drawLogo(canvas,context,1008f,1840f,if(p.dark) null else ink)
+    drawLogo(canvas,context,1008f,1840f)
     out
 }
 
@@ -171,11 +171,10 @@ internal fun drawArtwork(
         canvas.drawRoundRect(bounds, radius, radius, paint)
     }
 }
-internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float, tint: Int? = null) {
+internal fun drawLogo(canvas: Canvas, context: Context, right: Float, baseline: Float) {
     val logo = runCatching {
         ResourcesCompat.getDrawable(context.resources, R.drawable.ochord_silver_logo, null)
     }.getOrNull() ?: return
-    if(tint!=null) logo.mutate().setTint(tint)
     val size = LOGO_H.coerceAtLeast(28f)
     val left = right - size
     val top = baseline - size

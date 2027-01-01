@@ -126,11 +126,6 @@ fun SongActionsMenu(
     modifier: Modifier = Modifier,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     /**
-     * Takes this track out of the song cache. Null hides the row — the caller
-     * passes one only while the cache actually holds some of it.
-     */
-    onRemoveFromCache: (() -> Unit)? = null,
-    /**
      * Removes this track from the account's listening history. Null hides the
      * row — the History screen passes one only when the menu is opened there.
      */
@@ -379,14 +374,6 @@ fun SongActionsMenu(
                 label = "Download",
                 accent = palette.accent,
                 onClick = onDownloadTrack,
-            )
-        }
-        onRemoveFromCache?.let {
-            ActionRow(
-                icon = SfIcons.Trash,
-                label = stringResource(R.string.remove_from_cache),
-                accent = palette.accent,
-                onClick = it,
             )
         }
         WebDavUploadRow(song, palette, song.localUri != null, onUploadToWebDav)

@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">來自 Apple Music、Spotify、YouTube 連結或 CSV / TXT / M3U 檔案</string>
     <string name="ochord_pref_28">選擇圓角、圓形、方圓形、正方形或膠囊形封面</string>
     <string name="ochord_pref_29">播放時持續旋轉迷你播放器的封面</string>
-    <string name="ochord_pref_30">Apple Music 風格的三區迷你播放器，預設列尺寸 700×60 dp，含側邊欄和可選的頂部膠囊導覽列</string>
+    <string name="ochord_pref_30">Apple Music 風格的三區迷你播放器，預設列尺寸 600×65 / 700×60 dp，含側邊欄和可選的頂部膠囊導覽列</string>
     <string name="ochord_pref_31">將浮動導覽列移到頂端中央並關閉導覽列動畫</string>
     <string name="ochord_pref_32">在平板迷你播放器左側顯示隨機和重複播放控制項</string>
     <string name="ochord_pref_33">從右側直接開啟主播放器的歌曲選單</string>

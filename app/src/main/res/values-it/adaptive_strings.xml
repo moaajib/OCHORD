@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Da Apple Music, Spotify, URL di YouTube o file CSV / TXT / M3U</string>
     <string name="ochord_pref_28">Copertine arrotondate, circolari, quadrate con angoli morbidi, quadrate o a capsula</string>
     <string name="ochord_pref_29">Ruota continuamente la copertina del mini player durante la riproduzione</string>
-    <string name="ochord_pref_30">Mini player a tre zone in stile Apple Music, barre da 700×60 dp, barra laterale e navigazione in alto facoltativa</string>
+    <string name="ochord_pref_30">Mini player a tre zone in stile Apple Music, barre da 600×65 / 700×60 dp, barra laterale e navigazione in alto facoltativa</string>
     <string name="ochord_pref_31">Sposta la barra mobile in alto al centro e disattiva la navigazione animata</string>
     <string name="ochord_pref_32">Mostra riproduzione casuale e ripetizione a sinistra nel mini player del tablet</string>
     <string name="ochord_pref_33">Apri il menu del brano del lettore principale dalla zona destra</string>

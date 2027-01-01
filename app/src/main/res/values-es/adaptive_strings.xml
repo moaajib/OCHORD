@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Desde Apple Music, Spotify, un enlace de YouTube o un archivo CSV, TXT o M3U</string>
     <string name="ochord_pref_28">Elegir portada redondeada, circular, cuadrada de esquinas suaves, cuadrada o de cápsula</string>
     <string name="ochord_pref_29">Girar la portada del minirreproductor al reproducir</string>
-    <string name="ochord_pref_30">Minirreproductor de tres zonas estilo Apple Music, barras de 700×60 dp, barra lateral y navegación superior opcional</string>
+    <string name="ochord_pref_30">Minirreproductor de tres zonas estilo Apple Music, barras de 600×65 / 700×60 dp, barra lateral y navegación superior opcional</string>
     <string name="ochord_pref_31">Centrar arriba la navegación flotante y desactivar la barra animada</string>
     <string name="ochord_pref_32">Mostrar aleatorio y repetir a la izquierda del minirreproductor de tableta</string>
     <string name="ochord_pref_33">Abrir el menú de canción del reproductor principal desde la derecha</string>

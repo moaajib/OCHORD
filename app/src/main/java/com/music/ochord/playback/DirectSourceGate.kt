@@ -236,7 +236,7 @@ object DirectSourceGate {
         val lookup = running ?: fresh
         val waited = android.os.SystemClock.elapsedRealtime() - lookup.startedAtMs
         if (lookup.work.isCompleted) return lookup.work.await()
-        val budget = if (AppSettings.preferInstant.value) SourceResolver.instantBudget(key.providers) else LOOKUP_TIMEOUT_MS
+        val budget = LOOKUP_TIMEOUT_MS
         return withTimeoutOrNull((budget - waited).coerceAtLeast(1L)) { lookup.work.await() }
     }
 

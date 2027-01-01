@@ -141,13 +141,17 @@ enum class DownloadQuality(
     ),
 }
 
+enum class AdaptiveGlassMode(val label: String) {
+    THEME_AWARE("Theme Aware"), DYNAMIC("Dynamic"), OFF("Off");
+
+    val enabled get() = this != OFF
+    val artworkBrightness get() = this == DYNAMIC
+}
+
 enum class ThemeMode(val label: String) {
     SYSTEM("System"), LIGHT("Light"), DARK("Dark"), AMOLED("AMOLED")
 }
 
-enum class KeepScreenOnMode(val label: String) {
-    OFF("Off"), NOW_PLAYING("Now Playing"), ALWAYS("Always")
-}
 
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
@@ -518,13 +522,9 @@ object AppSettings {
     /** Show the output / Listen Together pill under the player's transport (locked off). */
     val showListenTogetherButton = MutableStateFlow(false)
 
-    /** Keep the screen awake while the Now Playing sheet is open (legacy boolean mirror). */
-    val keepScreenOn = MutableStateFlow(false)
-
-    /** Off | Now Playing | Always. */
-    val keepScreenOnMode = MutableStateFlow(KeepScreenOnMode.OFF)
 
     /** Dynamically tints key UI accents from the playing track's artwork. */
+    val adaptiveGlassMode = MutableStateFlow(AdaptiveGlassMode.OFF)
     val dynamicColorAccent = MutableStateFlow(false)
 
     /** Default to complete until the install state is known. */
@@ -591,8 +591,22 @@ object AppSettings {
     /** Show previously played songs above Now playing in the queue. */
     val showQueueHistory = MutableStateFlow(true)
 
-    /** Show the Audio Output (pipeline) icon on the main player bottom bar. */
-    val showAudioOutputButton = MutableStateFlow(false)
+    val optionalActions = listOf("Cast", "Audio pipeline", "Shuffle", "Loop")
+    val bottomActions = MutableStateFlow(listOf("Lyrics", "Cast", "Queue"))
+    internal fun normalizeActions(input: List<String>): List<String> {
+        val unique = input.distinct()
+        val allowed = unique.filter { it in optionalActions }.take(2) + listOf("Lyrics", "Queue")
+        return buildList {
+            if ("Lyrics" !in unique) add("Lyrics")
+            addAll(unique.filter { it in allowed })
+            if ("Queue" !in unique) add("Queue")
+        }
+    }
+    fun setBottomActions(actions: List<String>) {
+        val values = normalizeActions(actions)
+        bottomActions.value = values
+        prefs.edit().putString("bottom_actions", values.joinToString(",")).apply()
+    }
 
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue (locked on). */
@@ -613,9 +627,7 @@ object AppSettings {
 
     /** Music videos come off the Home feed, along with any shelf left with nothing else on it. */
     val printArtworkTitles = MutableStateFlow(false)
-    val showCollections = MutableStateFlow(true)
     val showDailyMix = MutableStateFlow(true)
-    val preferInstant = MutableStateFlow(false)
     fun setOption(key: String, state: MutableStateFlow<Boolean>, value: Boolean) {
         state.value = value
         prefs.edit().putBoolean(key,value).apply()
@@ -632,7 +644,7 @@ object AppSettings {
     val hideHomeMoods = MutableStateFlow(false)
 
     /** Whether the Local Music folder row is shown in Library. */
-    val showLocalMusic = MutableStateFlow(false)
+    val showLocalMusic = MutableStateFlow(true)
 
     /** Floating navigation bar width (200..1000 dp, clamped to screen width) and height delta (-6..28 dp). */
     const val MIN_BAR_WIDTH_DP = 200
@@ -658,7 +670,7 @@ object AppSettings {
     const val TABLET_DEFAULT_MINI_PLAYER_ICON_SIZE_DP = 30
     const val TABLET_DEFAULT_MINI_PLAYER_ART_SIZE_DP = 35
 
-    const val TABLET_DEFAULT_NAV_BAR_WIDTH_DP = 493
+    const val TABLET_DEFAULT_NAV_BAR_WIDTH_DP = 600
     const val TABLET_DEFAULT_BAR_WIDTH_DP = 700
     const val TABLET_DEFAULT_BAR_HEIGHT_DP = 60
     const val TABLET_DEFAULT_NAV_HEIGHT_DELTA_DP = 0
@@ -694,7 +706,7 @@ object AppSettings {
     val miniPlayerArtSizeDp = MutableStateFlow(DEFAULT_MINI_PLAYER_ART_SIZE_DP)
 
     /** Main Player audio quality badge background opacity (0f..1f). */
-    const val DEFAULT_QUALITY_BADGE_OPACITY = 0.10f
+    const val DEFAULT_QUALITY_BADGE_OPACITY = 0.05f
     val qualityBadgeOpacity = MutableStateFlow(DEFAULT_QUALITY_BADGE_OPACITY)
 
     /** Whether horizontal swipe on the Main Player artwork / Mini-Player skips tracks. */
@@ -964,19 +976,9 @@ object AppSettings {
      */
     val prioritizeSyllableSync = MutableStateFlow(false)
 
-    /**
-     * Disk budget for cached audio. [AudioCache][com.music.ochord.playback.AudioCache] evicts past it.
-     * [UNLIMITED_CACHE_LIMIT_BYTES] means no ceiling of the app's own.
-     */
+
     val audioCacheLimitBytes = MutableStateFlow(DEFAULT_CACHE_LIMIT_BYTES)
 
-    /**
-     * Whether Library's "On device" shelf carries the Cached songs folder —
-     * the YouTube and JioSaavn tracks the song cache is holding. Off by
-     * default: the cache is an implementation detail most people never need
-     * to look inside.
-     */
-    val showCacheFolder = MutableStateFlow(false)
 
     // ── Replay ──────────────────────────────────────────────────────────────
 
@@ -995,7 +997,7 @@ object AppSettings {
     // ── Library ─────────────────────────────────────────────────────────────
 
     /** Hides short clips, recorder output and non-music formats from Local Music. */
-    val filterNonMusicAudio = MutableStateFlow(false)
+    val filterNonMusicAudio = MutableStateFlow(true)
 
     val localMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val downloadedMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
@@ -1125,15 +1127,7 @@ object AppSettings {
 
     // ── Discord Rich Presence ───────────────────────────────────────────
 
-    /**
-     * The connected Discord account's token, mirrored out of [AuthStore] so
-     * [PlaybackService][com.music.ochord.playback.PlaybackService] can pick
-     * up a login without polling for one. Empty means not connected.
-     *
-     * Only the mirror is here — the persisted copy is encrypted, because unlike
-     * a scrobbler key this one is the account itself.
-     */
-    val discordToken = MutableStateFlow("")
+
 
     /**
      * Who the token belongs to, cached at login. Kept so the settings screen
@@ -1144,7 +1138,7 @@ object AppSettings {
     val discordName = MutableStateFlow("")
     val discordAvatar = MutableStateFlow("")
 
-    val discordRpcEnabled = MutableStateFlow(true)
+    val discordRpcEnabled = MutableStateFlow(false)
 
     /** Put the track title on the bold profile line, in place of the artist. */
     val discordUseDetails = MutableStateFlow(false)
@@ -1224,6 +1218,35 @@ object AppSettings {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             val existing = info.lastUpdateTime > info.firstInstallTime || prefs.contains(KEY_LAST_VERSION_CODE)
             prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETE, existing).apply()
+            if (!existing) {
+                // Presentation and playback preferences only. Never import history or account data.
+                prefs.edit()
+                    .putBoolean(KEY_LIQUID_GLASS_ANIMATION, true)
+                    .putString(KEY_PLAYER_THEME, "CINEMA_VIGNETTE")
+                    .putBoolean("smart_queue", false)
+                    .putBoolean("sleeve_motion", false)
+                    .putInt(KEY_PLAYER_ANIMATION, 2)
+                    .putBoolean(KEY_SHOW_QUEUE_HISTORY, false)
+                    .putBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
+                    .putBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
+                    .putString(KEY_BIT_PERFECT_MODE, "OFF")
+                    .putInt(KEY_PERFORMANCE_REFRESH_RATE, 144)
+                    .putInt(KEY_CROSSFADE, 6)
+                    .putString(KEY_OUTPUT_PCM_MODE, "PCM_16")
+                    .putBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
+                    .putBoolean("smart_fade", true)
+                    .putBoolean(KEY_DIRECT_SOURCE_STREAM, false)
+                    .putBoolean(KEY_AUTO_DOWNLOAD_PINNED_PLAYLISTS, false)
+                    .putBoolean(KEY_HIDE_VOLUME_BAR, true)
+                    .putString(KEY_DOWNLOADED_LIBRARY_VIEW_TYPE, "LIST")
+                    .putBoolean("show_cast_button", true)
+                    .putString(KEY_QUALITY_DOWNLOAD, "HI_RES_LOSSLESS")
+                    .putBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
+                    .putBoolean(KEY_PREFER_USB_DAC, false)
+                    .putBoolean(KEY_DIRECT_SOURCE_DOWNLOAD, false)
+                    .putBoolean("album_aware", true)
+                    .apply()
+            }
         }
         this.authStore = authStore
         com.music.ochord.ui.screens.Intelligence.init(context.applicationContext)
@@ -1387,15 +1410,9 @@ object AppSettings {
         showNerdStats.value = false
         showBestPart.value = false
         showListenTogetherButton.value = false
-        val loadedKeepMode = prefs.getString(KEY_KEEP_SCREEN_ON_MODE, null)?.let { raw ->
-            runCatching { KeepScreenOnMode.valueOf(raw) }.getOrNull()
-        } ?: if (prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)) {
-            KeepScreenOnMode.NOW_PLAYING
-        } else {
-            KeepScreenOnMode.OFF
-        }
-        keepScreenOnMode.value = loadedKeepMode
-        keepScreenOn.value = loadedKeepMode != KeepScreenOnMode.OFF
+        adaptiveGlassMode.value = AdaptiveGlassMode.entries.firstOrNull {
+            it.name == prefs.getString("adaptive_glass_mode", null)
+        } ?: AdaptiveGlassMode.OFF
         dynamicColorAccent.value = prefs.getBoolean(KEY_DYNAMIC_COLOR_ACCENT, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, true)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, true)
@@ -1416,41 +1433,33 @@ object AppSettings {
         hideSongStatus.value = true
         lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, true)
         showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, true)
-        showAudioOutputButton.value = prefs.getBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, false)
+        bottomActions.value = normalizeActions(prefs.getString("bottom_actions", null)?.split(",")
+            ?: listOfNotNull("Lyrics", "Cast".takeIf { prefs.getBoolean("show_cast_button", false) },
+                "Audio pipeline".takeIf { prefs.getBoolean(KEY_SHOW_AUDIO_PIPELINE_BUTTON, false) }, "Queue"))
         swipeToPlayNext.value = true
         dontRepeatSuggestions.value = true
         preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, true)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
         printArtworkTitles.value = prefs.getBoolean("printArtworkTitles", false)
-        showCollections.value = prefs.getBoolean("showCollections",true)
         showDailyMix.value = prefs.getBoolean("showDailyMix",true)
-        preferInstant.value = prefs.getBoolean("preferInstant",false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, true)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
         hideHomeChips.value = prefs.getBoolean(KEY_HIDE_HOME_CHIPS, true)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
-        showLocalMusic.value = prefs.getBoolean(KEY_SHOW_LOCAL_MUSIC, false)
+        showLocalMusic.value = prefs.getBoolean(KEY_SHOW_LOCAL_MUSIC, true)
         tabletMode.value = prefs.getBoolean(KEY_TABLET_MODE, false)
         tabletNavBarAtTop.value = prefs.getBoolean(KEY_TABLET_NAV_BAR_AT_TOP, true)
         tabletMiniShowShuffleRepeat.value = prefs.getBoolean(KEY_TABLET_MINI_SHUFFLE_REPEAT, true)
         tabletMiniShowMenu.value = prefs.getBoolean(KEY_TABLET_MINI_MENU, true)
         tabletMiniShowLyrics.value = prefs.getBoolean(KEY_TABLET_MINI_LYRICS, true)
         tabletMiniShowAutoplay.value = prefs.getBoolean(KEY_TABLET_MINI_AUTOPLAY, true)
-        navBarHeightDp.value = prefs.getInt(KEY_NAV_BAR_HEIGHT, DEFAULT_NAV_BAR_HEIGHT_DP)
-            .coerceIn(MIN_NAV_BAR_HEIGHT_DP, MAX_NAV_BAR_HEIGHT_DP)
-        tabletNavBarHeightDp.value = prefs.getInt(KEY_TABLET_NAV_BAR_HEIGHT_DP, TABLET_DEFAULT_BAR_HEIGHT_DP)
-            .coerceIn(MIN_TABLET_NAV_BAR_HEIGHT_DP, MAX_TABLET_NAV_BAR_HEIGHT_DP)
         loadBarDimensionsForMode(tabletMode.value)
-        qualityBadgeOpacity.value = prefs.getFloat(KEY_QUALITY_BADGE_OPACITY, DEFAULT_QUALITY_BADGE_OPACITY)
-            .coerceIn(0f, 1f)
         animatedNavBar.value = if (tabletMode.value) {
             false
         } else {
             prefs.getBoolean(KEY_ANIMATED_NAV_BAR, false)
         }
         swipeToChangeTrack.value = prefs.getBoolean(KEY_SWIPE_TO_CHANGE_TRACK, true)
-        topNavSizeDepth.value = prefs.getFloat(KEY_TOP_NAV_SIZE_DEPTH, DEFAULT_TOP_NAV_SIZE_DEPTH)
-            .coerceIn(0f, 1f)
         contentCountry.value = prefs.getString(KEY_CONTENT_COUNTRY, "").orEmpty()
         debugLoggingEnabled.value = prefs.getBoolean(KEY_DEBUG_LOGGING, false)
         lyricsTranslationLanguage.value = prefs.getString(KEY_LYRICS_TRANSLATION_LANG, "").orEmpty()
@@ -1537,8 +1546,7 @@ object AppSettings {
         lyricsSources.value = readLyricsSources()
         lyricsSourceOrder.value = readLyricsSourceOrder()
         prioritizeSyllableSync.value = prefs.getBoolean(KEY_PRIORITIZE_SYLLABLE_SYNC, false)
-        audioCacheLimitBytes.value = clampCacheLimit(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
-        showCacheFolder.value = prefs.getBoolean(KEY_SHOW_CACHE_FOLDER, false)
+        setAudioCacheLimitBytes(prefs.getLong(KEY_CACHE_LIMIT, DEFAULT_CACHE_LIMIT_BYTES))
         lastfmEnabled.value = prefs.getBoolean(KEY_LASTFM_ENABLED, false)
         lastfmUsername.value = prefs.getString(KEY_LASTFM_USERNAME, "").orEmpty()
         lastfmSessionKey.value = secret(KEY_LASTFM_SESSION_KEY)
@@ -1564,7 +1572,7 @@ object AppSettings {
                 .coerceIn(MIN_RESONANCE_THRESHOLD_PERCENT, MAX_RESONANCE_THRESHOLD_PERCENT)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
-        filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, false)
+        filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
         localMusicViewType.value = readLibraryViewType(KEY_LOCAL_MUSIC_VIEW_TYPE)
@@ -1602,11 +1610,19 @@ object AppSettings {
         pinnedPlaylists.value = readPinnedPlaylists()
         libraryCategoryOrder.value = readLibraryCategoryOrder()
         hiddenLibraryCategories.value = readHiddenLibraryCategories()
-        discordToken.value = authStore.discordToken.orEmpty()
+        authStore.removeLegacyDiscord()
+        if (!prefs.getBoolean("discord_sdk_migrated", false)) {
+            setDiscordAccount("", "", null)
+            setDiscordRpcEnabled(false)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                runCatching { com.music.ochord.auth.clearDiscordWebSession() }
+                prefs.edit().putBoolean("discord_sdk_migrated", true).apply()
+            }
+        }
         discordUsername.value = prefs.getString(KEY_DISCORD_USERNAME, "").orEmpty()
         discordName.value = prefs.getString(KEY_DISCORD_NAME, "").orEmpty()
         discordAvatar.value = prefs.getString(KEY_DISCORD_AVATAR, "").orEmpty()
-        discordRpcEnabled.value = prefs.getBoolean(KEY_DISCORD_RPC_ENABLED, true)
+        discordRpcEnabled.value = prefs.getBoolean(KEY_DISCORD_RPC_ENABLED, false)
         discordUseDetails.value = prefs.getBoolean(KEY_DISCORD_USE_DETAILS, false)
         discordShowAudioQuality.value = prefs.getBoolean(KEY_DISCORD_SHOW_AUDIO_QUALITY, true)
         discordAdvancedMode.value = prefs.getBoolean(KEY_DISCORD_ADVANCED_MODE, false)
@@ -1896,13 +1912,9 @@ object AppSettings {
         prefs.edit().putString(KEY_THEME, value.name).apply()
     }
 
-    fun setKeepScreenOnMode(value: KeepScreenOnMode) {
-        keepScreenOnMode.value = value
-        keepScreenOn.value = value != KeepScreenOnMode.OFF
-        prefs.edit()
-            .putString(KEY_KEEP_SCREEN_ON_MODE, value.name)
-            .putBoolean(KEY_KEEP_SCREEN_ON, value != KeepScreenOnMode.OFF)
-            .apply()
+    fun setAdaptiveGlassMode(mode: AdaptiveGlassMode) {
+        adaptiveGlassMode.value = mode
+        prefs.edit().putString("adaptive_glass_mode", mode.name).apply()
     }
 
     fun setDynamicColorAccent(value: Boolean) {
@@ -1961,88 +1973,15 @@ object AppSettings {
     }
 
     private fun loadBarDimensionsForMode(isTablet: Boolean) {
-        if (isTablet) {
-            navBarWidthDp.value = prefs.getInt(KEY_TABLET_NAV_BAR_WIDTH_DP, TABLET_DEFAULT_NAV_BAR_WIDTH_DP)
-                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
-            tabletNavBarHeightDp.value = prefs.getInt(KEY_TABLET_NAV_BAR_HEIGHT_DP, TABLET_DEFAULT_BAR_HEIGHT_DP)
-                .coerceIn(MIN_TABLET_NAV_BAR_HEIGHT_DP, MAX_TABLET_NAV_BAR_HEIGHT_DP)
-            miniPlayerWidthDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_WIDTH_DP, TABLET_DEFAULT_BAR_WIDTH_DP)
-                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
-            miniPlayerHeightDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_HEIGHT_DP, TABLET_DEFAULT_BAR_HEIGHT_DP)
-                .coerceIn(MIN_MINI_PLAYER_HEIGHT_DP, MAX_MINI_PLAYER_HEIGHT_DP)
-            miniPlayerContentOffsetDp.value = prefs.getInt(
-                KEY_TABLET_MINI_PLAYER_CONTENT_OFFSET_DP,
-                0,
-            ).coerceIn(MIN_MINI_PLAYER_CONTENT_OFFSET_DP, MAX_MINI_PLAYER_CONTENT_OFFSET_DP)
-            miniPlayerArtSizeDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_ART_SIZE_DP, TABLET_DEFAULT_MINI_PLAYER_ART_SIZE_DP)
-                .coerceIn(MIN_MINI_PLAYER_ART_SIZE_DP, MAX_MINI_PLAYER_ART_SIZE_DP)
-            miniPlayerIconSizeDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_ICON_SIZE_DP, TABLET_DEFAULT_MINI_PLAYER_ICON_SIZE_DP)
-                .coerceIn(MIN_MINI_PLAYER_ICON_SIZE_DP, MAX_MINI_PLAYER_ICON_SIZE_DP)
-        } else {
-            navBarWidthDp.value = prefs.getInt(KEY_NAV_BAR_WIDTH_DP, DEFAULT_BAR_WIDTH_DP)
-                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
-            navBarHeightDp.value = prefs.getInt(KEY_NAV_BAR_HEIGHT, DEFAULT_NAV_BAR_HEIGHT_DP)
-                .coerceIn(MIN_NAV_BAR_HEIGHT_DP, MAX_NAV_BAR_HEIGHT_DP)
-            miniPlayerWidthDp.value = prefs.getInt(KEY_MINI_PLAYER_WIDTH_DP, DEFAULT_BAR_WIDTH_DP)
-                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
-            miniPlayerHeightDp.value = prefs.getInt(KEY_MINI_PLAYER_HEIGHT, DEFAULT_MINI_PLAYER_HEIGHT_DP)
-                .coerceIn(MIN_MINI_PLAYER_HEIGHT_DP, MAX_MINI_PLAYER_HEIGHT_DP)
-            miniPlayerContentOffsetDp.value = prefs.getInt(
-                KEY_MINI_PLAYER_CONTENT_OFFSET_DP,
-                DEFAULT_MINI_PLAYER_CONTENT_OFFSET_DP,
-            ).coerceIn(MIN_MINI_PLAYER_CONTENT_OFFSET_DP, MAX_MINI_PLAYER_CONTENT_OFFSET_DP)
-            miniPlayerArtSizeDp.value = prefs.getInt(KEY_MINI_PLAYER_ART_SIZE, DEFAULT_MINI_PLAYER_ART_SIZE_DP)
-                .coerceIn(MIN_MINI_PLAYER_ART_SIZE_DP, MAX_MINI_PLAYER_ART_SIZE_DP)
-            miniPlayerIconSizeDp.value = prefs.getInt(KEY_MINI_PLAYER_ICON_SIZE_DP, DEFAULT_MINI_PLAYER_ICON_SIZE_DP)
-                .coerceIn(MIN_MINI_PLAYER_ICON_SIZE_DP, MAX_MINI_PLAYER_ICON_SIZE_DP)
-        }
-    }
-
-    fun setNavBarWidthDp(value: Int) {
-        val clamped = value.coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
-        navBarWidthDp.value = clamped
-        val key = if (tabletMode.value) KEY_TABLET_NAV_BAR_WIDTH_DP else KEY_NAV_BAR_WIDTH_DP
-        prefs.edit().putInt(key, clamped).apply()
-    }
-
-    fun setNavBarHeightDp(value: Int) {
-        val clamped = value.coerceIn(MIN_NAV_BAR_HEIGHT_DP, MAX_NAV_BAR_HEIGHT_DP)
-        navBarHeightDp.value = clamped
-        prefs.edit().putInt(KEY_NAV_BAR_HEIGHT, clamped).apply()
-    }
-
-    fun setTabletNavBarHeightDp(value: Int) {
-        val clamped = value.coerceIn(MIN_TABLET_NAV_BAR_HEIGHT_DP, MAX_TABLET_NAV_BAR_HEIGHT_DP)
-        tabletNavBarHeightDp.value = clamped
-        prefs.edit().putInt(KEY_TABLET_NAV_BAR_HEIGHT_DP, clamped).apply()
-    }
-
-    fun setMiniPlayerWidthDp(value: Int) {
-        val clamped = value.coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
-        miniPlayerWidthDp.value = clamped
-        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_WIDTH_DP else KEY_MINI_PLAYER_WIDTH_DP
-        prefs.edit().putInt(key, clamped).apply()
-    }
-
-    fun setMiniPlayerHeightDp(value: Int) {
-        val clamped = value.coerceIn(MIN_MINI_PLAYER_HEIGHT_DP, MAX_MINI_PLAYER_HEIGHT_DP)
-        miniPlayerHeightDp.value = clamped
-        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_HEIGHT_DP else KEY_MINI_PLAYER_HEIGHT
-        prefs.edit().putInt(key, clamped).apply()
-    }
-
-    fun setMiniPlayerIconSizeDp(value: Int) {
-        val clamped = value.coerceIn(MIN_MINI_PLAYER_ICON_SIZE_DP, MAX_MINI_PLAYER_ICON_SIZE_DP)
-        miniPlayerIconSizeDp.value = clamped
-        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_ICON_SIZE_DP else KEY_MINI_PLAYER_ICON_SIZE_DP
-        prefs.edit().putInt(key, clamped).apply()
-    }
-
-    fun setMiniPlayerContentOffsetDp(value: Int) {
-        val clamped = value.coerceIn(MIN_MINI_PLAYER_CONTENT_OFFSET_DP, MAX_MINI_PLAYER_CONTENT_OFFSET_DP)
-        miniPlayerContentOffsetDp.value = clamped
-        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_CONTENT_OFFSET_DP else KEY_MINI_PLAYER_CONTENT_OFFSET_DP
-        prefs.edit().putInt(key, clamped).apply()
+        navBarWidthDp.value = if (isTablet) TABLET_DEFAULT_NAV_BAR_WIDTH_DP else DEFAULT_BAR_WIDTH_DP
+        navBarHeightDp.value = DEFAULT_NAV_BAR_HEIGHT_DP
+        tabletNavBarHeightDp.value = BASE_NAV_BAR_HEIGHT_DP + DEFAULT_NAV_BAR_HEIGHT_DP
+        miniPlayerWidthDp.value = if (isTablet) TABLET_DEFAULT_BAR_WIDTH_DP else DEFAULT_BAR_WIDTH_DP
+        miniPlayerHeightDp.value = if (isTablet) TABLET_DEFAULT_BAR_HEIGHT_DP else DEFAULT_MINI_PLAYER_HEIGHT_DP
+        miniPlayerContentOffsetDp.value = if (isTablet) 0 else DEFAULT_MINI_PLAYER_CONTENT_OFFSET_DP
+        miniPlayerArtSizeDp.value = if (isTablet) TABLET_DEFAULT_MINI_PLAYER_ART_SIZE_DP else DEFAULT_MINI_PLAYER_ART_SIZE_DP
+        miniPlayerIconSizeDp.value = DEFAULT_MINI_PLAYER_ICON_SIZE_DP
+        topNavSizeDepth.value = if (isTablet) .80f else DEFAULT_TOP_NAV_SIZE_DEPTH
     }
 
     fun setTabletMode(enabled: Boolean) {
@@ -2090,28 +2029,9 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_TABLET_MINI_AUTOPLAY, enabled).apply()
     }
 
-    fun setMiniPlayerArtSizeDp(value: Int) {
-        val clamped = value.coerceIn(MIN_MINI_PLAYER_ART_SIZE_DP, MAX_MINI_PLAYER_ART_SIZE_DP)
-        miniPlayerArtSizeDp.value = clamped
-        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_ART_SIZE_DP else KEY_MINI_PLAYER_ART_SIZE
-        prefs.edit().putInt(key, clamped).apply()
-    }
-
-    fun setQualityBadgeOpacity(value: Float) {
-        val clamped = value.coerceIn(0f, 1f)
-        qualityBadgeOpacity.value = clamped
-        prefs.edit().putFloat(KEY_QUALITY_BADGE_OPACITY, clamped).apply()
-    }
-
     fun setSwipeToChangeTrack(value: Boolean) {
         swipeToChangeTrack.value = value
         prefs.edit().putBoolean(KEY_SWIPE_TO_CHANGE_TRACK, value).apply()
-    }
-
-    fun setTopNavSizeDepth(value: Float) {
-        val clamped = value.coerceIn(0f, 1f)
-        topNavSizeDepth.value = clamped
-        prefs.edit().putFloat(KEY_TOP_NAV_SIZE_DEPTH, clamped).apply()
     }
 
     fun setAnimatedNavBar(value: Boolean) {
@@ -2209,10 +2129,7 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_QUEUE_HISTORY, value).apply()
     }
 
-    fun setShowAudioOutputButton(value: Boolean) {
-        showAudioOutputButton.value = value
-        prefs.edit().putBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, value).apply()
-    }
+
 
 
     fun setMiniPlayerArtStyle(value: MiniPlayerArtStyle) {
@@ -2528,24 +2445,18 @@ object AppSettings {
         prefs.edit().putString(KEY_LAST_PLAYER_SCREEN, value.name).apply()
     }
 
-    /**
-     * Clamped to [DEFAULT_CACHE_LIMIT_BYTES]..[MAX_CACHE_LIMIT_BYTES] — the floor is the default, not zero.
-     * Anything past [MAX_CACHE_LIMIT_BYTES] is [UNLIMITED_CACHE_LIMIT_BYTES].
-     */
     fun setAudioCacheLimitBytes(value: Long) {
         val clamped = clampCacheLimit(value)
         audioCacheLimitBytes.value = clamped
         prefs.edit().putLong(KEY_CACHE_LIMIT, clamped).apply()
     }
 
-    private fun clampCacheLimit(value: Long): Long =
-        if (value > MAX_CACHE_LIMIT_BYTES) UNLIMITED_CACHE_LIMIT_BYTES
-        else value.coerceAtLeast(DEFAULT_CACHE_LIMIT_BYTES)
-
-    fun setShowCacheFolder(value: Boolean) {
-        showCacheFolder.value = value
-        prefs.edit().putBoolean(KEY_SHOW_CACHE_FOLDER, value).apply()
+    private fun clampCacheLimit(value: Long): Long = when (value) {
+        0L, 128L shl 20, DEFAULT_CACHE_LIMIT_BYTES, 1L shl 30, 5L shl 30, Long.MAX_VALUE -> value
+        256L shl 20 -> 128L shl 20
+        else -> DEFAULT_CACHE_LIMIT_BYTES
     }
+
 
     fun setLastfmEnabled(value: Boolean) {
         lastfmEnabled.value = value
@@ -2741,10 +2652,7 @@ object AppSettings {
     }
 
     /** Writes through to the encrypted store; pass "" to disconnect. */
-    fun setDiscordToken(value: String) {
-        discordToken.value = value
-        authStore.discordToken = value.ifEmpty { null }
-    }
+
 
     fun setDiscordAccount(username: String, name: String, avatar: String?) {
         discordUsername.value = username
@@ -3109,7 +3017,7 @@ object AppSettings {
 
     /** Forgets the account: token and cached profile. */
     fun clearDiscordAccount() {
-        setDiscordToken("")
+        authStore.discordGrant = null
         setDiscordAccount("", "", null)
     }
 
@@ -3206,11 +3114,6 @@ object AppSettings {
     const val MAX_RESONANCE_THRESHOLD_PERCENT = 100
 
     const val DEFAULT_CACHE_LIMIT_BYTES = 512L * 1024 * 1024
-    const val MAX_CACHE_LIMIT_BYTES = 10L * 1024 * 1024 * 1024
-
-    /** The cache limit with no ceiling: only free storage bounds it. */
-    const val UNLIMITED_CACHE_LIMIT_BYTES = Long.MAX_VALUE
-
     const val MIN_LYRICS_OFFSET_MS = -5_000
     const val MAX_LYRICS_OFFSET_MS = 5_000
 
@@ -3266,8 +3169,6 @@ object AppSettings {
     private const val KEY_NERD_STATS = "show_nerd_stats"
     private const val KEY_BEST_PART = "show_best_part"
     private const val KEY_LISTEN_TOGETHER_BUTTON = "show_listen_together_button"
-    private const val KEY_KEEP_SCREEN_ON = "keep_screen_on"
-    private const val KEY_KEEP_SCREEN_ON_MODE = "keep_screen_on_mode"
     private const val KEY_DYNAMIC_COLOR_ACCENT = "dynamic_color_accent"
     private const val KEY_CACHE_LIMIT = "audio_cache_limit_bytes"
     private const val KEY_ONBOARDING_COMPLETE = "onboarding_complete"
@@ -3280,7 +3181,7 @@ object AppSettings {
     private const val KEY_HIDE_SONG_STATUS = "hide_song_status"
     private const val KEY_LYRICS_CARD_LOGO = "lyrics_card_logo"
     private const val KEY_SHOW_QUEUE_HISTORY = "show_queue_history"
-    private const val KEY_SHOW_AUDIO_OUTPUT_BUTTON = "show_audio_output_button"
+    private const val KEY_SHOW_AUDIO_PIPELINE_BUTTON = "show_audio_pipeline_button"
     private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
     private const val KEY_PREFER_MUSIC_ONLY = "prefer_music_only"
@@ -3294,22 +3195,14 @@ object AppSettings {
     private const val KEY_SHOW_NAV_EXPLORE = "show_nav_explore"
     private const val KEY_SHOW_NAV_RADIO = "show_nav_radio"
     private const val KEY_SHOW_LOCAL_MUSIC = "show_local_music"
-    private const val KEY_NAV_BAR_WIDTH_DP = "nav_bar_width_dp"
-    private const val KEY_NAV_BAR_HEIGHT = "nav_bar_height_delta_dp"
-    private const val KEY_MINI_PLAYER_WIDTH_DP = "mini_player_width_dp"
-    private const val KEY_MINI_PLAYER_HEIGHT = "mini_player_height_dp"
-    private const val KEY_MINI_PLAYER_CONTENT_OFFSET_DP = "mini_player_content_offset_dp"
     private const val KEY_TABLET_MODE = "tablet_mode"
     private const val KEY_TABLET_NAV_BAR_AT_TOP = "tablet_nav_bar_at_top"
     private const val KEY_TABLET_MINI_SHUFFLE_REPEAT = "tablet_mini_shuffle_repeat"
     private const val KEY_TABLET_MINI_MENU = "tablet_mini_menu"
     private const val KEY_TABLET_MINI_LYRICS = "tablet_mini_lyrics"
     private const val KEY_TABLET_MINI_AUTOPLAY = "tablet_mini_autoplay"
-    private const val KEY_MINI_PLAYER_ART_SIZE = "mini_player_art_size_dp"
-    private const val KEY_QUALITY_BADGE_OPACITY = "quality_badge_opacity"
     private const val KEY_TABLET_MODE_SAVED_FOR_ANIM_NAV = "tablet_mode_saved_for_anim_nav"
     private const val KEY_SWIPE_TO_CHANGE_TRACK = "swipe_to_change_track"
-    private const val KEY_TOP_NAV_SIZE_DEPTH = "top_nav_size_depth"
     private const val KEY_ANIMATED_NAV_BAR = "animated_nav_bar"
     private const val KEY_CONTENT_COUNTRY = "content_country"
     private const val KEY_DEBUG_LOGGING = "debug_logging_enabled"
@@ -3317,14 +3210,6 @@ object AppSettings {
     private const val KEY_AUTO_TRANSLATE_LYRICS = "auto_translate_lyrics"
     private const val KEY_AUTO_ROMANIZE_LYRICS = "auto_romanize_lyrics"
     private const val KEY_SWAP_TRANSLATED_LYRICS = "swap_translated_lyrics"
-    private const val KEY_TABLET_NAV_BAR_WIDTH_DP = "tablet_nav_bar_width_dp"
-    private const val KEY_TABLET_NAV_BAR_HEIGHT_DP = "tablet_nav_bar_height_dp"
-    private const val KEY_TABLET_MINI_PLAYER_WIDTH_DP = "tablet_mini_player_width_dp"
-    private const val KEY_TABLET_MINI_PLAYER_HEIGHT_DP = "tablet_mini_player_height_dp"
-    private const val KEY_TABLET_MINI_PLAYER_CONTENT_OFFSET_DP = "tablet_mini_player_content_offset_dp"
-    private const val KEY_TABLET_MINI_PLAYER_ART_SIZE_DP = "tablet_mini_player_art_size_dp"
-    private const val KEY_TABLET_MINI_PLAYER_ICON_SIZE_DP = "tablet_mini_player_icon_size_dp"
-    private const val KEY_MINI_PLAYER_ICON_SIZE_DP = "mini_player_icon_size_dp"
     private const val KEY_RIM_BRIGHTNESS = "rim_brightness"
     private const val KEY_RIM_COLOR = "rim_color"
     private const val KEY_BAR_OPACITY = "bar_opacity"
@@ -3363,7 +3248,6 @@ object AppSettings {
     private const val KEY_PRIORITIZE_SYLLABLE_SYNC = "prioritize_syllable_sync"
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
-    private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"

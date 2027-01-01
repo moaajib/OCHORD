@@ -22,7 +22,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import com.music.ochord.ui.components.liquidGlassRim
 import com.music.ochord.ui.components.continuous
 import com.music.ochord.ui.components.FadingText
 import com.music.ochord.ui.components.longPressMenuClickable
@@ -99,8 +98,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
@@ -303,6 +300,7 @@ private fun String.looksLikeCredit() = CREDIT_SEPARATOR.containsMatchIn(this)
 @Composable
 fun DetailScreen(
     page: DetailPage,
+    sharedPalette: ArtworkPalette? = null,
     currentSong: Song?,
     isPlaying: Boolean,
     onAddRelease: (List<Song>) -> Unit,
@@ -409,7 +407,6 @@ fun DetailScreen(
     }
     val isArtist = page.type == BrowseType.ARTIST
     val albumPage = page.type == BrowseType.ALBUM
-    val living = isArtist && ArtPreferences.enabled(ArtOption.Artist)
     val isPlaylistPage = page.type == BrowseType.PLAYLIST && folder == null
     val cover = page.thumbnailUrl
     // Whether the top release card's album is already saved isn't on the shelf
@@ -429,16 +426,19 @@ fun DetailScreen(
             appleArt = AppleArtistArtRepository.artFor(page.browseId, page.title) { page.appleCatalogue() } ?: appleArt
         }
     }
-    val neutral = isPlaylistPage
+    val glassMode by AppSettings.adaptiveGlassMode.collectAsStateWithLifecycle()
+    val neutral = !glassMode.enabled || (isPlaylistPage && sharedPalette == null)
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.background.luminance() < 0.5f
-    val dynamicPalette = rememberArtworkPalette(
-        imageUrl = if (neutral) null else (appleArt?.heroUrl ?: cover),
+    val dynamicPalette = if (neutral) null else if (sharedPalette != null) {
+        com.music.ochord.ui.theme.animatedArtworkPalette(sharedPalette)
+    } else rememberArtworkPalette(
+        imageUrl = appleArt?.heroUrl ?: cover,
         keyColors = if (isPlaylistPage) null else appleArt?.stillKeyColors,
-        album = albumPage,
+        album = glassMode.artworkBrightness,
     )
     val palette = remember(neutral, dynamicPalette, scheme, isDark) {
-        if (neutral) {
+        if (dynamicPalette == null) {
             ArtworkPalette(
                 background = scheme.background,
                 wash = scheme.background,
@@ -644,7 +644,6 @@ fun DetailScreen(
             if (!inspectingPlaylist) item(key = "header", contentType = "header") {
                 if (isArtist) {
                     ArtistHeader(page = page, palette = palette, artHeight = artHeight, appleArt = appleArt, scroll = listState)
-                    if (living) ArtistHistory(page, palette)
                 } else {
                     ReleaseHeader(
                         edition = edition,
@@ -734,12 +733,13 @@ fun DetailScreen(
             if (songs.isNotEmpty() && isArtist) {
                 item(key = "actions", contentType = "actions") {
                     ActionRow(
-                        onPlay = { onPlay(songs) },
+                        onPlay = { if (currentRelease) onTogglePlayback() else onPlay(songs) },
                         onShuffle = { onShuffle(songs) },
                         subscription = page.subscription?.takeIf { onToggleSubscription != null },
                         onToggleSubscription = onToggleSubscription,
                         bottomSpace = 22.dp,
-                        playColor = appleArt?.keyColor?.let { Color(it) },
+                        playing = currentRelease && isPlaying,
+                        background = palette.background,
                     )
                 }
             }
@@ -1324,16 +1324,27 @@ private fun ReleaseHeader(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = if (album) Alignment.Start else Alignment.CenterHorizontally,
         ) {
-            Text(
+            val studio = com.music.ochord.ui.theme.TitleStudio.state
+            val markKey = "album:" + page.browseId
+            val mark = studio.images[markKey]?.takeIf { album && studio.marks }
+            var badMark by remember(mark) { mutableStateOf(false) }
+            val layout = studio.album
+            if (mark != null && !badMark) {
+                AsyncImage(model = java.io.File(mark),contentDescription = page.title,
+                    contentScale = ContentScale.Fit, alignment = layout.position,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).height(90.dp * layout.scale),
+                    onError = { badMark = true })
+            } else Text(
                 text = displayFavouriteSongsTitle(page.browseId, page.title),
                 style = if (album) MaterialTheme.typography.headlineMedium.copy(
-                    fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold,
+                    fontFamily = studio.family(com.music.ochord.ui.theme.Area.ALBUM) ?: MaterialTheme.typography.headlineMedium.fontFamily,
+                    fontSize = 24.sp * layout.scale, lineHeight = 29.sp * layout.scale, fontWeight = FontWeight.Bold,
                 ) else MaterialTheme.typography.headlineMedium,
                 color = palette.onBackground,
-                textAlign = if (album) TextAlign.Start else TextAlign.Center,
+                textAlign = if (album) layout.textAlign else TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = if (album) PAGE_GUTTER else HEADER_GUTTER),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = if (album) PAGE_GUTTER else HEADER_GUTTER),
             )
             if (adminName.isNotBlank()) {
                 Spacer(Modifier.height(if (album) 7.dp else 4.dp))
@@ -1383,7 +1394,7 @@ private fun ReleaseHeader(
             val isDarkSurface = palette.background.luminance() < .179f
             val playBg = if (isDarkSurface) Color.White else Color.Black
             val playFg = if (isDarkSurface) Color.Black else Color.White
-            val sideBg = if (album) palette.elevated else if (isDarkSurface) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+            val sideBg = if (album || com.music.ochord.ui.theme.LocalAdaptiveGlass.current) palette.elevated else if (isDarkSurface) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
             val sideFg = playBg
             Spacer(Modifier.height(if (isPlaylistPage) 20.dp else 18.dp))
             Row(
@@ -1435,8 +1446,8 @@ private fun ReleaseHeader(
                     horizontalPadding = 16.dp,
                     modifier = Modifier.weight(1f),
                 )
-                when {
-                    onAddToLibrary != null -> CircleIconButton(
+                if (onAddToLibrary != null) {
+                    CircleIconButton(
                         icon = OchordIcons.Plus,
                         contentDescription = stringResource(R.string.add_to_library),
                         onClick = onAddToLibrary,
@@ -1445,6 +1456,8 @@ private fun ReleaseHeader(
                         containerOverride = sideBg,
                         contentOverride = sideFg,
                     )
+                }
+                when {
                     onDownloadAll != null -> {
                         ReleaseDownloadButton(
                             browseId = page.browseId,
@@ -1456,7 +1469,7 @@ private fun ReleaseHeader(
                             contentOverride = sideFg,
                         )
                     }
-                    album -> CircleIconButton(
+                    album && onAddToLibrary == null -> CircleIconButton(
                         icon = OchordIcons.Plus,
                         contentDescription = stringResource(R.string.add_to_playlist),
                         onClick = onAddRelease,
@@ -1796,7 +1809,15 @@ private fun ArtistHeader(
         alpha = (1f - (progress - 0.52f) * 2.6f).coerceIn(0f, 1f)
     }) {
         Spacer(Modifier.fillMaxWidth().height(artHeight + HEADER_DROP - ARTIST_HEADER_LIFT))
-        val imageUrl = appleArt?.logoUrl
+        val studio = com.music.ochord.ui.theme.TitleStudio.state
+        val titleLayout = studio.artist
+        // Let oversized names and wordmarks grow below the portrait, starting in its fade.
+        val titleInset = if (titleLayout.percent > 150) artHeight * 0.75f else 0.dp
+        val artistFont = studio.family(com.music.ochord.ui.theme.Area.ARTIST)
+        val markKey = "artist:" + page.browseId
+        val mark = studio.images[markKey]?.takeIf { studio.marks }
+        var badMark by remember(mark) { mutableStateOf(false) }
+        val imageUrl = appleArt?.logoUrl?.takeIf { artistFont == null && mark == null && titleLayout == com.music.ochord.ui.theme.TitleLayout(alignment = 1) }
         var logoShown by remember(imageUrl) { mutableStateOf(false) }
         if (imageUrl != null) {
             val context = LocalPlatformContext.current
@@ -1846,15 +1867,23 @@ private fun ArtistHeader(
             )
             }
         }
-        if (!logoShown) Text(
+        if (mark != null && !badMark) {
+            AsyncImage(model = java.io.File(mark),contentDescription = page.title,contentScale = ContentScale.Fit,
+                alignment = titleLayout.position,
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = HEADER_GUTTER).padding(top = titleInset).height(96.dp * titleLayout.scale),
+                onError = { badMark = true })
+        } else if (!logoShown) Text(
             text = page.title,
-            style = MaterialTheme.typography.displayLarge,
+            style = MaterialTheme.typography.displayLarge.copy(
+                fontFamily = artistFont ?: MaterialTheme.typography.displayLarge.fontFamily,
+                fontSize = MaterialTheme.typography.displayLarge.fontSize * titleLayout.scale),
             color = palette.onBackground,
-            textAlign = TextAlign.Center,
+            textAlign = titleLayout.textAlign,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
+            modifier = Modifier.fillMaxWidth()
                 .align(Alignment.BottomCenter)
+                .padding(top = titleInset)
                 // Bottom is half the top inset — the stats pills (or, absent
                 // those, the action row) sit closer under the name than the
                 // name sits under the artwork.
@@ -2019,9 +2048,11 @@ private fun ActionRow(
     /** The artist header's subscribe state, or null where it isn't offered. */
     subscription: SubscriptionState? = null,
     onToggleSubscription: (() -> Unit)? = null,
-    /** Apple's fill for the Play circle; null leaves it white. */
-    playColor: Color? = null,
+    playing: Boolean,
+    background: Color,
 ) {
+    val ink = if (background.luminance() > .179f) Color.Black else Color.White
+    val contrast = if (ink == Color.Black) Color.White else Color.Black
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -2035,13 +2066,17 @@ private fun ActionRow(
             onClick = onShuffle,
             haptic = Haptic.Resume,
             size = ARTIST_SIDE_BUTTON,
+            containerOverride = ink.copy(alpha = .09f),
+            contentOverride = ink,
         )
 
         PlayCircle(
             onClick = onPlay,
             size = ARTIST_PLAY_BUTTON,
             iconScale = ARTIST_PLAY_ICON_SCALE,
-            containerColor = playColor ?: Color.White,
+            containerColor = ink,
+            iconColor = contrast,
+            playing = playing,
         )
 
         if (subscription != null) {
@@ -2053,6 +2088,8 @@ private fun ActionRow(
                 onClick = { onToggleSubscription?.invoke() },
                 haptic = if (subscription.subscribed) Haptic.ToggleOff else Haptic.ToggleOn,
                 size = ARTIST_SIDE_BUTTON,
+                containerOverride = ink.copy(alpha = .09f),
+                contentOverride = ink,
             )
         } else {
             CircleIconButton(
@@ -2060,6 +2097,8 @@ private fun ActionRow(
                 contentDescription = stringResource(R.string.subscribe),
                 onClick = {},
                 size = ARTIST_SIDE_BUTTON,
+                containerOverride = ink.copy(alpha = .09f),
+                contentOverride = ink,
                 enabled = false,
             )
         }
@@ -2099,7 +2138,6 @@ private fun ActionPill(
                     filled -> Modifier.background(Color.White)
                     else -> Modifier
                         .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
-                        .liquidGlassRim(CircleShape)
                         .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
                 },
             )
@@ -2129,56 +2167,31 @@ private fun ActionPill(
     }
 }
 
-/**
- * The artist page's Play: a filled circle with the triangle punched out of it,
- * so the page shows through, as Apple's does.
- */
 @Composable
 private fun PlayCircle(
     onClick: () -> Unit,
     size: Dp,
     iconScale: Float,
     containerColor: Color,
+    iconColor: Color,
+    playing: Boolean,
 ) {
     val haptics = rememberHaptics()
-    val description = stringResource(R.string.play)
     Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
+        modifier = Modifier.size(size).clip(CircleShape).background(containerColor)
             .clickable {
-                haptics.play(Haptic.Resume)
+                haptics.play(if (playing) Haptic.Pause else Haptic.Resume)
                 onClick()
-            }
-            // Offscreen so the clear below cuts the circle drawn under it,
-            // not whatever the page has behind.
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawCircle(containerColor)
-                val box = this.size.minDimension * iconScale
-                val unit = box / 24f
-                val origin = Offset((this.size.width - box) / 2f, (this.size.height - box) / 2f)
-                val triangle = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(origin.x + 6.8f * unit, origin.y + 4.8f * unit)
-                    lineTo(origin.x + 19.2f * unit, origin.y + 12f * unit)
-                    lineTo(origin.x + 6.8f * unit, origin.y + 19.2f * unit)
-                    close()
-                }
-                drawPath(triangle, Color.Black, blendMode = BlendMode.Clear)
-                // The same round-joined pen the icon is drawn with.
-                drawPath(
-                    triangle,
-                    Color.Black,
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(
-                        width = 2f * unit,
-                        cap = androidx.compose.ui.graphics.StrokeCap.Round,
-                        join = androidx.compose.ui.graphics.StrokeJoin.Round,
-                    ),
-                    blendMode = BlendMode.Clear,
-                )
-            }
-            .semantics { contentDescription = description },
-    )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (playing) Icons.Rounded.Pause else OchordIcons.Play,
+            contentDescription = stringResource(if (playing) R.string.pause else R.string.play),
+            tint = iconColor,
+            modifier = Modifier.size(size * iconScale),
+        )
+    }
 }
 
 /**
@@ -2212,7 +2225,6 @@ private fun CircleIconButton(
             .background(Color.White.copy(alpha = LIGHT_FILL_ALPHA), CircleShape)
             // The glass rim the floating bars wear, with Liquid Glass on. Rim
             // only: over the page's flat tint a blurred fill would look the same.
-            .liquidGlassRim(CircleShape)
             .border(1.dp, Color.White.copy(alpha = TOP_RELEASE_EDGE_ALPHA), CircleShape)
     }
     Box(

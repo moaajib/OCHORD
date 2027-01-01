@@ -1,7 +1,6 @@
 package com.music.ochord.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -135,7 +134,8 @@ fun Modifier.playerMenuSurface(
     /** How much of the charcoal slab covers the frost. */
     slabAlpha: Float = MENU_FROST_ALPHA,
 ): Modifier {
-    val reduceDynamicBlur by PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val reduceDynamicBlur = PlayerSettings.reduceDynamicBlur.collectAsStateWithLifecycle().value ||
+        PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle().value
     val frost = LocalPlayerFrost.current
     return clip(shape).then(
         when {
@@ -147,16 +147,12 @@ fun Modifier.playerMenuSurface(
 }
 
 /**
- * The ⋯ menu's own panel — its thinner slab and hairline rim — for the bars laid
+ * The ⋯ menu's own panel — its thinner fill — for the bars laid
  * over the player's lists: the queue's selection bar and Undo notice, and the
  * share-lyrics bar. Blurs every source under it, since each sits inside the
  * player's own (see [liveMenuFrost]); without that it drew nothing at all.
  */
 @Composable
 fun Modifier.playerBarSurface(shape: Shape, hazeState: HazeState?): Modifier {
-    val plain by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    // Thinner than the menu's 60%: the menu's frost also draws the colour up 1.8×,
-    // which haze can't, so the same slab here reads as near-solid charcoal.
-    return playerMenuSurface(shape, hazeState, slabAlpha = if (plain) 0.70f else 0.45f)
-        .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+    return playerMenuSurface(shape, hazeState, slabAlpha = 0.45f)
 }

@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Apple Music, Spotify, YouTube URL 또는 CSV / TXT / M3U 파일에서 가져오기</string>
     <string name="ochord_pref_28">둥근 모서리, 원형, 둥근 사각형, 정사각형 또는 캡슐형 표지 선택</string>
     <string name="ochord_pref_29">재생 중 미니 플레이어의 표지를 계속 회전</string>
-    <string name="ochord_pref_30">Apple Music 스타일 3구역 미니 플레이어, 기본 700×60 dp 막대, 사이드바 및 선택 가능한 상단 탐색 막대</string>
+    <string name="ochord_pref_30">Apple Music 스타일 3구역 미니 플레이어, 기본 600×65 / 700×60 dp 막대, 사이드바 및 선택 가능한 상단 탐색 막대</string>
     <string name="ochord_pref_31">플로팅 막대를 상단 중앙으로 옮기고 탐색 막대 애니메이션 끄기</string>
     <string name="ochord_pref_32">태블릿 미니 플레이어 왼쪽에 셔플 및 반복 버튼 표시</string>
     <string name="ochord_pref_33">오른쪽 영역에서 기본 플레이어의 곡 메뉴 바로 열기</string>

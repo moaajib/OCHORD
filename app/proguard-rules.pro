@@ -85,3 +85,5 @@
 
 # Optional provider probed by OkHttp when present.
 -dontwarn org.conscrypt.**
+
+-keep class com.music.ochord.data.discord.SocialSdk { *; }

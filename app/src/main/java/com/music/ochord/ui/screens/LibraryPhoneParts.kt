@@ -53,7 +53,6 @@ fun libraryLinks(includeHidden: Boolean = false): List<LibraryLink> {
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
     val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
     val showLocalMusic by AppSettings.showLocalMusic.collectAsStateWithLifecycle()
-    val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
     val categoryOrder by AppSettings.libraryCategoryOrder.collectAsStateWithLifecycle()
     val hiddenCategories by AppSettings.hiddenLibraryCategories.collectAsStateWithLifecycle()
@@ -78,11 +77,6 @@ fun libraryLinks(includeHidden: Boolean = false): List<LibraryLink> {
             stringResource(R.string.audio_files_on_device),
             "local:all",
         ).takeIf { showLocalMusic },
-        link(
-            stringResource(R.string.cached_songs),
-            stringResource(R.string.cached_songs_subtitle),
-            CACHE_FOLDER_BROWSE_ID,
-        ).takeIf { showCacheFolder },
         link(
             stringResource(R.string.webdav),
             stringResource(R.string.webdav_subtitle),
@@ -146,8 +140,9 @@ fun downloadedLibraryLinks(): List<LibraryLink> {
         link(stringResource(R.string.playlists), DOWNLOADED_PLAYLISTS_BROWSE_ID, Icons.AutoMirrored.Rounded.QueueMusic),
         link(stringResource(R.string.albums), DOWNLOADED_ALBUMS_BROWSE_ID, Icons.Rounded.Album),
     )
-    return applyLibraryCategoryOrder(defaults, categoryOrder)
-        .filterNot { canonicalCategoryId(it.item.browseId) in hiddenCategories }
+    return listOf(link(stringResource(R.string.songs), "downloaded:songs", Icons.Rounded.Download)) +
+        applyLibraryCategoryOrder(defaults, categoryOrder)
+            .filterNot { canonicalCategoryId(it.item.browseId) in hiddenCategories }
 }
 
 private fun canonicalCategoryId(browseId: String?): String = when (browseId) {
@@ -190,7 +185,6 @@ fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfIte
 fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
-    CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
     com.music.ochord.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
     com.music.ochord.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
     else -> null
@@ -246,8 +240,6 @@ fun rememberIsOnline(): Boolean {
     return online
 }
 
-/** The Cached songs folder's page id. */
-const val CACHE_FOLDER_BROWSE_ID = "local:cache"
 
 /**
  * The phone's "Your Listening Experience" / Replay entry row, shown at the top

@@ -48,7 +48,7 @@
   <string name="ochord_pref_27">Fra Apple Music, Spotify, YouTube URL, eller CSV / TXT / M3U-fil</string>
   <string name="ochord_pref_28">Velg runde, sirkel, vrikkel, firkant eller kapsel kunstverk</string>
   <string name="ochord_pref_29">Spille hele tiden omslaget på mini-spilleren mens du spiller</string>
-  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 700×60 dp standardballer, sidebar, og valgfri topp navigasjonspiller</string>
+  <string name="ochord_pref_30">Apple Music–style 3-zone mini player, 600×65 / 700×60 dp standardballer, sidebar, og valgfri topp navigasjonspiller</string>
   <string name="ochord_pref_31">Flytter den flytende navigasjonspillen til øverste sentrum og slår av Animated Navigation Bar</string>
   <string name="ochord_pref_32">Vis Shuffle og Repeat- kontroller i venstre del av mini-spilleren</string>
   <string name="ochord_pref_33">Åpne Main Player sangmenyen direkte fra høyre sone</string>

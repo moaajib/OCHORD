@@ -126,8 +126,7 @@ class OchordApplication : Application(), SingletonImageLoader.Factory, Configura
             // this stops Media3 composing the lines it would have handed it.
             androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
             // java.util.logging reaches logcat without android.util.Log, through
-            // the handler Android installs on its root logger — the Discord
-            // gateway's connection chatter went out that way.
+            // the handler Android installs on its root logger.
             java.util.logging.LogManager.getLogManager().reset()
             java.util.logging.Logger.getLogger("").level = java.util.logging.Level.OFF
         }
@@ -243,6 +242,7 @@ class OchordApplication : Application(), SingletonImageLoader.Factory, Configura
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
         AudioCache.init(this)
+        CacheStorage.start(this)
         // The offscreen WebView that mints a Spotify access token from the
         // listener's own session cookie needs a Context, and nothing in the
         // suspend call chain that reaches it (a track's canvas lookup) has
@@ -326,6 +326,14 @@ class OchordApplication : Application(), SingletonImageLoader.Factory, Configura
             // Coil's own transport never sees Http.client's interceptor, so
             // the header is attached per request instead. See WebDavCoilAuth.
             .components {
+                add(object : coil3.intercept.Interceptor {
+                    override suspend fun intercept(chain: coil3.intercept.Interceptor.Chain): coil3.request.ImageResult {
+                        if (AppSettings.audioCacheLimitBytes.value != 0L) return chain.proceed()
+                        val request = chain.request.newBuilder()
+                            .diskCachePolicy(coil3.request.CachePolicy.DISABLED).build()
+                        return chain.withRequest(request).proceed()
+                    }
+                })
                 add(WebDavCoilAuth())
                 // A larger YouTube cover than the video has 404s; this
                 // falls back to the size every video has. See the class.
@@ -351,7 +359,7 @@ class OchordApplication : Application(), SingletonImageLoader.Factory, Configura
             .diskCache {
                 DiskCache.Builder()
                     .directory(cacheDir.resolve("image_cache"))
-                    .maxSizeBytes(100L * 1024 * 1024)
+                    .maxSizeBytes(78L * 1024 * 1024)
                     .build()
             }
             // Covers arriving with a hard cut read as the list flickering as

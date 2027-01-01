@@ -206,7 +206,7 @@ internal object Intelligence {
             memory.put(id,result)
             if (o.offline) {
                 cache.mkdirs()
-                file.writeText(JSONArray(result).toString())
+                com.music.ochord.CacheStorage.saveTranslation(file, JSONArray(result).toString())
             }
             result
         }

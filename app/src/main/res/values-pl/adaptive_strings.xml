@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Z Apple Music, Spotify, adresu YouTube lub pliku CSV / TXT / M3U</string>
     <string name="ochord_pref_28">Okładka zaokrąglona, okrągła, łagodnie kwadratowa, kwadratowa lub w kształcie kapsułki</string>
     <string name="ochord_pref_29">Obracaj okładkę miniodtwarzacza podczas odtwarzania</string>
-    <string name="ochord_pref_30">Miniodtwarzacz w stylu Apple Music z trzema strefami, paskami 700×60 dp, panelem bocznym i opcjonalną górną nawigacją</string>
+    <string name="ochord_pref_30">Miniodtwarzacz w stylu Apple Music z trzema strefami, paskami 600×65 / 700×60 dp, panelem bocznym i opcjonalną górną nawigacją</string>
     <string name="ochord_pref_31">Przenieś pływający pasek na środek u góry i wyłącz animację nawigacji</string>
     <string name="ochord_pref_32">Pokaż losowanie i powtarzanie po lewej w miniodtwarzaczu tabletu</string>
     <string name="ochord_pref_33">Otwórz menu utworu głównego odtwarzacza z prawej strefy</string>

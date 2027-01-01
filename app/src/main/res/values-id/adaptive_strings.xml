@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Dari Apple Music, Spotify, URL YouTube, atau file CSV / TXT / M3U</string>
     <string name="ochord_pref_28">Pilih sampul bersudut bulat, lingkaran, persegi membulat, persegi, atau kapsul</string>
     <string name="ochord_pref_29">Putar sampul pemutar mini terus selama lagu diputar</string>
-    <string name="ochord_pref_30">Pemutar mini tiga zona ala Apple Music, bilah standar 700×60 dp, bilah samping dan navigasi atas opsional</string>
+    <string name="ochord_pref_30">Pemutar mini tiga zona ala Apple Music, bilah standar 600×65 / 700×60 dp, bilah samping dan navigasi atas opsional</string>
     <string name="ochord_pref_31">Pindahkan navigasi melayang ke tengah atas dan matikan animasi bilah navigasi</string>
     <string name="ochord_pref_32">Tampilkan tombol acak dan ulang di kiri pemutar mini tablet</string>
     <string name="ochord_pref_33">Buka menu lagu pemutar utama dari sisi kanan</string>

@@ -1,18 +1,10 @@
 import java.util.Properties
-import java.security.KeyStore
-import java.security.MessageDigest
-import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
-}
-
-val signing = Properties().apply {
-    val file = rootProject.file("keystore.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 val localProps = Properties().apply {
@@ -68,6 +60,7 @@ if (addonAuthServer.isEmpty()) {
 val betaSuffix = rootProject.extra["bitchordBetaSuffix"] as String
 
 android {
+    sourceSets.getByName("main").jniLibs.srcDir("../output/discordNative")
     namespace = "com.music.ochord"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
     compileSdk = 37
@@ -110,13 +103,11 @@ android {
         buildConfigField("String", "UPDATE_APK_PREFIX", "\"OCHORD-\"")
     }
 
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("armeabi-v7a", "arm64-v8a", "x86_64")
-            isUniversalApk = true
-        }
+    splits.abi {
+        isEnable = true
+        reset()
+        include("armeabi-v7a", "arm64-v8a", "x86_64")
+        isUniversalApk = true
     }
 
     externalNativeBuild {
@@ -142,28 +133,8 @@ android {
         }
     }
 
-    signingConfigs {
-        // Both halves have to be there, not just the properties file: it *names*
-        // the keystore rather than containing it, and both are gitignored
-        // separately, so a checkout can easily end up with the one and not the
-        // other. A signing config pointing at a keystore that is not on disk
-        // fails the release build outright at validateSigningRelease — which is
-        // exactly the failure the unsigned fallback above exists to avoid, so
-        // the keystore has to be looked for rather than assumed.
-        val store = signing.getProperty("storeFile")?.let { rootProject.file(it) }
-        if (store != null && store.exists()) {
-            create("release") {
-                storeFile = store
-                storePassword = signing.getProperty("storePassword")
-                keyAlias = signing.getProperty("keyAlias")
-                keyPassword = signing.getProperty("keyPassword")
-            }
-        }
-    }
-
     buildTypes {
         debug {
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
             if (betaSuffix.isNotEmpty()) versionNameSuffix = "-$betaSuffix"
         }
         release {
@@ -189,11 +160,10 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
         /*
          * The release build, installable next to the dev and prod apps: same R8,
-         * same non-debuggable runtime, signed with the OCHORD key under its own
+         * same non-debuggable runtime, signed with a local debug key under its own
          * package so it never replaces either. For measuring startup the way
          * users get it and for checking that shrinking broke nothing — a debug
          * build is interpreted and verified at runtime and says little about
@@ -201,7 +171,7 @@ android {
          */
         create("benchmark") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debug")
             applicationIdSuffix = ".benchmark"
             matchingFallbacks += listOf("release")
         }
@@ -266,6 +236,8 @@ val newPipeExtractorRaw: Configuration by configurations.creating {
     isCanBeConsumed = false
 }
 dependencies {
+    implementation(files("../output/discord_partner_sdk.aar"))
+    implementation("androidx.browser:browser:1.8.0")
     newPipeExtractorRaw("com.github.TeamNewPipe:NewPipeExtractor:v0.26.3")
 }
 val newPipeExtractorStripped = tasks.register<org.gradle.api.tasks.bundling.Jar>(

@@ -24,11 +24,14 @@ import kotlin.math.sqrt
  * Equal-power handoff with a fixed or rhythm-dependent overlap.
  */
 @OptIn(UnstableApi::class)
+data class DeckHandoff(val outgoing: ExoPlayer, val incoming: ExoPlayer)
+
+@OptIn(UnstableApi::class)
 class CrossfadeController(
     private val scope: CoroutineScope,
     private val active: () -> ExoPlayer,
     private val standby: () -> ExoPlayer,
-    private val onHandoff: (incoming: ExoPlayer, outgoing: ExoPlayer) -> Unit,
+    private val onHandoff: (DeckHandoff) -> Unit,
     private val onArmIncoming: (MediaItem, String?) -> Unit = { _, _ -> },
     private val onBlendHeadroom: (Float) -> Unit = {},
     private val versionSwapActive: () -> Boolean = { false },
@@ -191,6 +194,7 @@ class CrossfadeController(
         phase = Phase.ARMING
 
         onArmIncoming(nextItem, afterNextId)
+        incoming.playWhenReady = false
         incoming.stop()
         incoming.clearMediaItems()
         incoming.volume = 0f
@@ -199,7 +203,6 @@ class CrossfadeController(
         incoming.setPlaybackSpeed(AppSettings.playbackSpeed.value)
         incoming.setMediaItems(items, nextIndex, 0L)
         incoming.prepare()
-        incoming.playWhenReady = false
     }
 
     private fun tickArming(outgoing: ExoPlayer) {
@@ -207,6 +210,11 @@ class CrossfadeController(
         if (AppSettings.crossfadeSeconds.value <= 0 || BitPerfectOutput.ready.value || ListenTogether.state.value.inParty) {
             return cancelTransition()
         }
+        if (outgoing !== outgoingPlayer || !outgoing.playWhenReady ||
+            outgoing.nextMediaItemIndex != armedNextIndex || armedNextIndex !in 0 until outgoing.mediaItemCount ||
+            outgoing.getMediaItemAt(armedNextIndex).mediaId != armedMediaId
+        ) return cancelTransition()
+        if (!outgoing.isPlaying) return
         val durationMs = outgoing.duration
         if (durationMs == C.TIME_UNSET) return
         val remainingMs = durationMs - outgoing.currentPosition
@@ -222,14 +230,26 @@ class CrossfadeController(
             phase = Phase.FADING
             incoming.volume = 0f
             incoming.playWhenReady = true
-            onHandoff(incoming, outgoing)
-            listenTo(incoming)
+            handoffTo(incoming)
         }
+    }
+
+    // Derive the retired deck from session ownership instead of passing two
+    // interchangeable players through a positional callback.
+    internal fun handoffTo(incoming: ExoPlayer) {
+        val outgoing = active()
+        if (incoming !== standby() || incoming === outgoing) {
+            cancelTransition()
+            return
+        }
+        listenTo(incoming)
+        onHandoff(DeckHandoff(outgoing = outgoing, incoming = incoming))
     }
 
     private fun tickFading() {
         val incoming = incomingPlayer ?: return cancelTransition()
         val outgoing = outgoingPlayer ?: return cancelTransition()
+        if (!incoming.playWhenReady || incoming.currentMediaItem?.mediaId != armedMediaId) return finish()
         if (!incoming.isPlaying && incoming.playbackState != Player.STATE_BUFFERING) {
             return finish()
         }

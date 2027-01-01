@@ -602,7 +602,7 @@ object LocalMediaRepository {
         return runCatching {
             dir.mkdirs()
             val file = File(dir, "${key.hashCode().toUInt()}-${picture.size}.img")
-            if (!file.exists()) file.writeBytes(picture)
+            if (!file.exists()) com.music.ochord.CacheStorage.writeArt(file, picture)
             "file://${file.absolutePath}"
         }.getOrNull()
     }

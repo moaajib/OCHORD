@@ -47,7 +47,7 @@
     <string name="ochord_pref_27">Apple Music、Spotify、YouTube の URL または CSV / TXT / M3U ファイルから</string>
     <string name="ochord_pref_28">角丸、円、滑らかな角丸正方形、正方形、カプセルから選択</string>
     <string name="ochord_pref_29">再生中にミニプレーヤーのジャケットを回転</string>
-    <string name="ochord_pref_30">Apple Music 風の 3 分割ミニプレーヤー、標準 700×60 dp のバー、サイドバー、任意の上部ナビゲーション</string>
+    <string name="ochord_pref_30">Apple Music 風の 3 分割ミニプレーヤー、標準 600×65 / 700×60 dp のバー、サイドバー、任意の上部ナビゲーション</string>
     <string name="ochord_pref_31">フローティングバーを上部中央に移動し、ナビゲーションバーのアニメーションをオフにする</string>
     <string name="ochord_pref_32">タブレットのミニプレーヤー左側にシャッフルとリピートを表示</string>
     <string name="ochord_pref_33">右側からメインプレーヤーの曲メニューを直接開く</string>

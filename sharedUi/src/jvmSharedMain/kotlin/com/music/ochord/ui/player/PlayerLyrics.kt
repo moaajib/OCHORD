@@ -2009,6 +2009,7 @@ internal fun LyricsPanel(
                 val alignEnd = line.alignment == LyricAlignment.End
                 val style = if (isSynced) {
                     MaterialTheme.typography.headlineLarge.copy(
+                        fontFamily = LocalLyricFont.current ?: MaterialTheme.typography.headlineLarge.fontFamily,
                         fontSize = (if (readingMode) 39.sp else 34.sp),
                         lineHeight = (if (readingMode) 48.sp else 41.sp),
                         fontWeight = FontWeight.ExtraBold,
@@ -2016,6 +2017,7 @@ internal fun LyricsPanel(
                     )
                 } else {
                     MaterialTheme.typography.headlineMedium.copy(
+                        fontFamily = LocalLyricFont.current ?: MaterialTheme.typography.headlineMedium.fontFamily,
                         fontSize = (if (readingMode) 36.sp else 30.sp),
                         lineHeight = (if (readingMode) 45.sp else 38.sp),
                         fontWeight = FontWeight.ExtraBold,

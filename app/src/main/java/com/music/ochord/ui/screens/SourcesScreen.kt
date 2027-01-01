@@ -319,7 +319,6 @@ fun SourcesScreen(
         val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
         val seamlessQualityUpgrade by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
         val directSourceDownload by AppSettings.directSourceDownload.collectAsStateWithLifecycle()
-        val preferInstantEnabled by AppSettings.preferInstant.collectAsStateWithLifecycle()
         val party by ListenTogether.state.collectAsStateWithLifecycle()
         SettingsGroup(header = stringResource(R.string.addon_features)) {
             val directSourceTitle = stringResource(R.string.direct_source_stream)
@@ -355,10 +354,6 @@ fun SourcesScreen(
                 },
                 onClick = { AppSettings.setSeamlessQualityUpgrade(!seamlessQualityUpgrade) },
             )
-            RowDivider()
-            SettingsRow(icon = SfIcons.Gradient, title = stringResource(R.string.ochord_pref_10), subtitle = stringResource(R.string.ochord_pref_11),
-                trailing = { IosSwitch(checked = preferInstantEnabled, onCheckedChange = { AppSettings.setOption("preferInstant",AppSettings.preferInstant,it) }) },
-                onClick = { AppSettings.setOption("preferInstant",AppSettings.preferInstant,!preferInstantEnabled) })
             RowDivider()
             val directSourceDownloadTitle = stringResource(R.string.direct_source_download)
             SettingsSubRow(

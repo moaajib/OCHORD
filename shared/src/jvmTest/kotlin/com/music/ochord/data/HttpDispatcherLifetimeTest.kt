@@ -19,7 +19,7 @@ import kotlin.test.assertFalse
  * Closing a Ktor client built on the shared transport must not take the app's
  * networking down with it. Ktor's OkHttp engine shuts down the dispatcher of the
  * client it derived from `preconfigured`, and that dispatcher is the app-wide one:
- * after Discord closed its client, every screen failed with "executor rejected".
+ * after a consumer closed its client, every screen failed with "executor rejected".
  */
 class HttpDispatcherLifetimeTest {
 
@@ -39,7 +39,7 @@ class HttpDispatcherLifetimeTest {
         repeat(2) { server.enqueue(MockResponse().setBody("ok")) }
         val url = server.url("/").toString()
 
-        // The pattern KizzyRPC.getUserInfo and closeRPC use: request, then close.
+        // Request, then close the short-lived client.
         val shortLived = HttpClient(OkHttp) { engine { preconfigured = Http.transportClient } }
         assertEquals("ok", shortLived.get(url).bodyAsText())
         shortLived.close()
