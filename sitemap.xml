@@ -2,20 +2,20 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://moaajib.github.io/OCHORD/</loc>
-    
+    <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://moaajib.github.io/OCHORD/privacy.html</loc>
-    
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
     <loc>https://moaajib.github.io/OCHORD/terms.html</loc>
-    
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
-<url><loc>https://moaajib.github.io/OCHORD/update.html</loc></url></urlset>
+<url><loc>https://moaajib.github.io/OCHORD/update.html</loc>
+    <lastmod>2027-01-02</lastmod></url></urlset>

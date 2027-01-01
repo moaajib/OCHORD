@@ -24,7 +24,7 @@
   </header>
 
   <main class="legal-wrap wrap">
-    <span class="eyebrow">Legal · Last updated December 27, 2026</span>
+    <span class="eyebrow">Legal · Last updated January 2, 2027</span>
     <h1>Privacy Policy</h1>
     <p class="legal-lead">
       OCHORD (<code>com.music.ochord</code>) is a free, open-source Android music player distributed under the GNU GPL v3.0 license. We do not run a central tracking server, serve ads, or collect, sell, or share your personal data.
@@ -32,7 +32,7 @@
 
     <section class="legal-card">
       <h2>1. Data Stored Locally on Your Device</h2>
-      <p>Your app preferences, playlists, pinned items, listening statistics (Replay), cached audio, and offline downloads remain on your device. Session credentials you enter inside third-party sign-in views (such as YouTube Music or optional Discord integration) are stored locally using encrypted storage (<code>EncryptedSharedPreferences</code> when supported by your device keystore) and are excluded from Android Auto Backup.</p>
+      <p>Your app preferences, playlists, pinned items, listening statistics (Replay), imported typefaces and wordmarks, and offline downloads remain on your device. Session credentials you enter inside third-party sign-in views (such as YouTube Music) are stored locally using encrypted storage (<code>EncryptedSharedPreferences</code> when supported by your device keystore) and are excluded from Android Auto Backup.</p>
     </section>
 
     <section class="legal-card">
@@ -52,7 +52,9 @@
       <ul>
         <li><strong>YouTube Music / Google:</strong> When signed in via the in-app WebView, your credentials are entered directly on <code>accounts.google.com</code>; OCHORD never sees or stores your Google password.</li>
         <li><strong>Lyrics, Artwork &amp; Metadata Providers:</strong> Track titles, artists, and durations may be sent to enabled lyrics or motion-artwork providers to fetch lyrics and artwork.</li>
-        <li><strong>Optional Integrations:</strong> Last.fm, ListenBrainz, Discord Rich Presence, playlist import URLs (Apple Music, Spotify, YouTube Music), and user-configured addons only run when you enable or use them.</li>
+        <li><strong>Discord Rich Presence</strong> uses the Discord Social SDK. When you turn it on, track details and selected activity fields go to Discord for display under your Discord privacy settings. You can use the signed-in Discord app or authorize a linked connection. Disconnect in OCHORD to stop sharing.</li>
+        <li><strong>OCHORD Intelligence</strong> sends lyrics for translation or pronunciation to your selected API provider using the key you supply. You can remove the key in settings and clear saved translations under Storage &amp; Cache.</li>
+        <li><strong>Optional Integrations:</strong> Last.fm, ListenBrainz, playlist import URLs (Apple Music, Spotify, YouTube Music), and user-configured addons only run when you enable or use them.</li>
         <li><strong>GitHub Releases:</strong> OCHORD checks <code>api.github.com/repos/moaajib/OCHORD/releases</code> to notify you about newer app versions.</li>
       </ul>
     </section>
