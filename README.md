@@ -45,6 +45,8 @@ For an individual album or artist, enable **Custom wordmarks**, open its three-d
 
 ## Choose your APK
 
+**Already on an earlier 3.0 test build?** The updater compares version names. Download the matching Build 94 APK below and install it over your current copy.
+
 Android 8.0 or later. Install over your existing copy and confirm in Android. [Verify the SHA-256 checksums](https://github.com/moaajib/OCHORD/releases/download/v3.0/SHA256SUMS.txt).
 
 | Device | APK |
