@@ -62,7 +62,7 @@ Enjoy synced lyrics, translation and pronunciation, your own API provider with O
 
 ## Build OCHORD v3.0 from source
 
-Use the source on this branch for v3.0. The original release tag predates this source publication. The published APKs remain available on the [release page](https://github.com/moaajib/OCHORD/releases/tag/v3.0).
+Download the v3.0 source as a [ZIP](https://github.com/moaajib/OCHORD/archive/refs/tags/v3.0.zip) or [tar.gz](https://github.com/moaajib/OCHORD/archive/refs/tags/v3.0.tar.gz). The published APKs remain available on the [release page](https://github.com/moaajib/OCHORD/releases/tag/v3.0).
 
 For Android development on Windows, install JDK 17, Android SDK platform 37, NDK 27.0.12077973, CMake 3.22.1 and PowerShell 7. Set ANDROID_HOME to your Android SDK directory. Obtain the standalone Discord Social SDK 1.11.25943 archive through the [Discord Developer Portal](https://discord.com/developers/applications). The SDK is supplied separately.
 
