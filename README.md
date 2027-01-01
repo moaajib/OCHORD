@@ -1,61 +1,62 @@
-<p align="center"><img src="Logo.png" width="88" alt="OCHORD"></p>
+<p align="center"><img src="Logo.png" width="80" alt="OCHORD"></p>
 
-# OCHORD 2.0
+# OCHORD 3.0 · Stable Build 94
 
-**An open-source music player for Android phones and tablets.** Explore full-screen artwork, synced lyrics and a library that remembers what you play.
+**Discord Rich Presence with the Discord Social SDK** · **Custom fonts and wordmarks** · **Adaptive Glass**
 
-[Download for Android](https://moaajib.github.io/OCHORD/#install) · [Explore OCHORD](https://moaajib.github.io/OCHORD/) · [Upgrade from 1.1](https://moaajib.github.io/OCHORD/update.html) · [Release notes](https://github.com/moaajib/OCHORD/releases/tag/v2.0)
+[Download for Android](https://moaajib.github.io/OCHORD/#install) · [Full changelog](https://github.com/moaajib/OCHORD/releases/tag/v3.0) · [See the new designs](https://moaajib.github.io/OCHORD/) · [Upgrade guide](https://moaajib.github.io/OCHORD/update.html)
 
-![OCHORD in crimson](website/public/launch.png)
+![OCHORD 3.0 on Android phones](website/public/v3/launch.png)
 
-## What's new in 2.0
+## Share what’s playing on Discord
 
-**A new player**  
-Full-screen artwork carries its colors into the controls. Switch between the player, queue and timed lyrics. The mini player keeps your place as you browse.
+OCHORD now uses the [Discord Social SDK](https://docs.discord.com/developers/discord-social-sdk/development-guides/setting-rich-presence). If you used Discord in 2.0, reconnect once in Settings. Choose **Use Discord on this device** with the signed-in Discord app, or **Connect with Discord** to authorize a linked account.
 
-**Smoother playback**  
-Changes to gesture handling, progress updates and artwork transitions address lag and stutter. High Performance requests 120 Hz on supported displays. Android can reduce the refresh rate.
+Customize your activity wording, buttons and quality details. Private Listening pauses sharing. Disconnect at any time. The old Discord web login and direct user-token connection have been removed.
 
-**Your library**  
-Find local albums faster, see the right edition and save albums or public playlists directly. Once saved, Download takes the place of Add. Both actions remain in the menu.
+![Discord Rich Presence and an example activity](website/public/v3/discord.png)
 
-**Cover design**  
-Choose cover treatments, customize playlist artwork and explore artist and album credits. Open a release to see its track list and available quality.
+## Make the lettering yours
 
-**Lyrics and motion**  
-Follow word timings, translations and pronunciation where available. Live Canvas supports moving artwork and eligible motion clips can be cached for offline use.
+In **Settings → Typography**, import up to 12 TTF or OTF files. Choose separate fonts for the interface, album titles, artist names, player titles and lyrics. Preview album and artist lettering at 75–300% and align each independently.
 
-![Listening controls](website/public/playback.png)
+For an individual album or artist, enable **Custom wordmarks**, open its three-dot menu and choose a PNG or WebP. Reset typography any time without losing the imported fonts.
 
-**8D Audio**  
-Choose how the sound moves around your headphones. Adjust rotation, direction and room effects, then fine-tune the equalizer.
+![Custom lettering on album and artist pages](website/public/v3/type.png)
 
-**Smarter transitions**  
-Adaptive fades account for tempo, intensity and short tracks. Smarter queue ordering spaces artists apart and avoids duplicate recordings. Undo queue changes when you change your mind.
+## From cover to controls
 
-![Replay](website/public/weekly.png)
+- **Adaptive Glass** starts off. Theme Aware uses artwork colors and keeps your theme brightness. Dynamic follows the artwork’s brightness too.
+- **Player controls** let you rearrange Lyrics and Queue alongside up to two of Cast, Audio pipeline, Shuffle and Loop. Tap the time display to switch duration formats.
+- **Library and downloads** now keep guest saves across launches. Download eligible albums and public playlists independently of their library status. Album credits can display a verified UPC or EAN when the edition matches.
+- **Storage & Cache** shows artwork, animation, translation and temporary file usage separately from private downloads. Automatic streamed-song caching is off. The managed cache defaults to 512 MB.
+- **Landscape tablets** can keep the player centered or put lyrics, the queue or track info beside the cover.
 
-**Replay and privacy**  
-Review your listening by week, month or year. Play your Replay story, share a print of your top music or turn on private listening.
+![Synced lyrics on a landscape tablet](website/public/v3/tablet.png)
 
-**Profiles and setup**  
-A redesigned welcome screen introduces the app. Local and signed-in listening profiles stay separate, and you can choose a different account for Drive backups.
+## What changed for 2.0 users
 
-**Crimson on Android**  
-A new crimson icon, refreshed widgets, haptic controls and tablet layouts bring the redesign beyond the full-screen player.
+- **Artist History** and the **Now Playing screensaver** have been removed. Weekly, monthly and yearly Replay remain.
+- **Smart playlists, personal folders and saved queues** from the former library tools are gone. Standard playlists and the active queue remain.
+- **Cover Studio** and its generated playlist designs have been removed. You can still choose a photo or preset cover.
+- **Legacy Discord login, direct account-token access and account status controls** have been retired. Use the Social SDK connection above.
+- **Manual layout controls** for navigation and mini-player dimensions, icon and artwork sizes, content offset, top-bar depth and quality badge opacity have been removed. The Keep screen on selector, Automatic song caching and the cache-folder switch have also been removed.
+- **Show Audio Output** has been replaced by Bottom controls. The separate Show total duration switch has moved to the player’s time display.
 
-## Choose your build
+## Choose your APK
+
+Android 8.0 or later. Install over your existing copy and confirm in Android. [Verify the SHA-256 checksums](https://github.com/moaajib/OCHORD/releases/download/v3.0/SHA256SUMS.txt).
 
 | Device | APK |
 | --- | --- |
-| Most modern phones and tablets | [arm64-v8a](https://github.com/moaajib/OCHORD/releases/download/v2.0/OCHORD-v2.0_arm64-v8a.apk) |
-| All supported architectures | [Universal](https://github.com/moaajib/OCHORD/releases/download/v2.0/OCHORD-v2.0.apk) |
-| Older ARM devices | [armeabi-v7a](https://github.com/moaajib/OCHORD/releases/download/v2.0/OCHORD-v2.0_armeabi-v7a.apk) |
-| Intel or AMD tablets and emulators | [x86_64](https://github.com/moaajib/OCHORD/releases/download/v2.0/OCHORD-v2.0_x86_64.apk) |
+| Most modern phones and tablets | [arm64-v8a](https://github.com/moaajib/OCHORD/releases/download/v3.0/OCHORD-v3.0_arm64-v8a.apk) |
+| All supported architectures | [Universal](https://github.com/moaajib/OCHORD/releases/download/v3.0/OCHORD-v3.0.apk) |
+| Older ARM devices | [armeabi-v7a](https://github.com/moaajib/OCHORD/releases/download/v3.0/OCHORD-v3.0_armeabi-v7a.apk) |
+| Intel or AMD tablets and emulators | [x86_64](https://github.com/moaajib/OCHORD/releases/download/v3.0/OCHORD-v3.0_x86_64.apk) |
 
-## Listening options
+## More ways to listen
 
-Use crossfade or gapless playback, share a queue with Listen Together, or choose bit-perfect output for a compatible USB DAC. Hi-Res Lossless depends on the recording and provider. Add-ons requiring the separate BitChord authentication server are unavailable in this build.
+Enjoy synced lyrics, translation and pronunciation, your own API provider with OCHORD Intelligence, Live Canvas, 8D Audio, EQ, crossfade, Automix, gapless playback, Listen Together, Replay, private listening, local music, playlist imports, widgets, Drive backups and compatible USB DAC output. Hi-Res Lossless, Dolby Atmos and motion artwork depend on the recording, provider and device. Add-ons requiring the separate BitChord authentication server remain unavailable in this build.
 
 ## Community and support
 

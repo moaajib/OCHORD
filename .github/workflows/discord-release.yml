@@ -15,6 +15,8 @@ permissions:
 
 jobs:
   announce:
+    # Build 94 is sent manually once its public APKs and Pages deployment pass verification.
+    if: github.event_name != 'release' || github.event.release.tag_name != 'v3.0'
     runs-on: ubuntu-latest
     steps:
       - name: Fetch release details
@@ -33,7 +35,22 @@ jobs:
             gh api "repos/${{ github.repository }}/releases/latest" > /tmp/release.json
           fi
 
+      - uses: actions/checkout@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == 'v3.0'
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            website/public/v3
+
+      - name: Post the Build 94 announcement with five banners
+        if: github.event_name == 'workflow_dispatch' && inputs.tag == 'v3.0'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: python3 .github/scripts/announce-build94.py
+
       - name: Build and send Discord embed
+        if: inputs.tag != 'v3.0'
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
